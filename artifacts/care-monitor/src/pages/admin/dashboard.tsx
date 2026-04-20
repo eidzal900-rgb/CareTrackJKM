@@ -1,13 +1,20 @@
-import { useEffect } from "react";
-import { useLocation } from "wouter";
+import { useEffect, useState } from "react";
+import { useLocation, Link } from "wouter";
 import { getAuth } from "@/lib/auth";
 import AppShell from "@/components/layout/AppShell";
 import {
   useGetDashboardSummary,
   useGetTodaySchedule,
   useGetAllLogs,
+  useGetClients,
+  useGetWorkers,
 } from "@workspace/api-client-react";
-import { Users, UserCheck, ClipboardList, CheckCircle, Clock, XCircle } from "lucide-react";
+import {
+  Users, UserCheck, ClipboardList, CheckCircle, Clock, XCircle,
+} from "lucide-react";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
@@ -33,9 +40,12 @@ function TypeBadge({ type }: { type: string }) {
   );
 }
 
+type PopupType = "clients" | "workers" | "logs" | "completed" | "pending" | "missed" | null;
+
 export default function AdminDashboard() {
   const auth = getAuth();
   const [, navigate] = useLocation();
+  const [popup, setPopup] = useState<PopupType>(null);
 
   useEffect(() => {
     if (!auth) navigate("/login");
@@ -46,9 +56,18 @@ export default function AdminDashboard() {
   const { data: summary } = useGetDashboardSummary();
   const { data: schedule = [] } = useGetTodaySchedule();
   const { data: recentLogs = [] } = useGetAllLogs({ date: todayStr });
+  const { data: allClients = [] } = useGetClients();
+  const { data: allWorkers = [] } = useGetWorkers();
+
+  const pendingSchedule = schedule.filter(s => s.status === "pending");
+  const completedLogs = recentLogs.filter(l => l.status === "completed");
+  const missedLogs = recentLogs.filter(l => l.status === "missed");
+  const activeClients = allClients.filter(c => c.isActive !== false);
+  const activeWorkers = allWorkers.filter(w => w.isActive !== false);
 
   const stats = [
     {
+      key: "clients" as PopupType,
       label: "Jumlah Klien Aktif",
       value: summary?.activeClients ?? 0,
       total: summary?.totalClients ?? 0,
@@ -56,6 +75,7 @@ export default function AdminDashboard() {
       color: "bg-primary/10",
     },
     {
+      key: "workers" as PopupType,
       label: "Jumlah Pekerja Aktif",
       value: summary?.activeWorkers ?? 0,
       total: summary?.totalWorkers ?? 0,
@@ -63,24 +83,28 @@ export default function AdminDashboard() {
       color: "bg-accent/10",
     },
     {
+      key: "logs" as PopupType,
       label: "Log Hari Ini",
       value: summary?.logsToday ?? 0,
       icon: <ClipboardList size={20} className="text-chart-5" />,
       color: "bg-chart-5/10",
     },
     {
+      key: "completed" as PopupType,
       label: "Selesai Hari Ini",
       value: summary?.completedToday ?? 0,
       icon: <CheckCircle size={20} className="text-green-600" />,
       color: "bg-green-100",
     },
     {
+      key: "pending" as PopupType,
       label: "Belum Dilakukan",
       value: summary?.pendingToday ?? 0,
       icon: <Clock size={20} className="text-yellow-600" />,
       color: "bg-yellow-100",
     },
     {
+      key: "missed" as PopupType,
       label: "Terlepas",
       value: summary?.missedToday ?? 0,
       icon: <XCircle size={20} className="text-destructive" />,
@@ -88,7 +112,179 @@ export default function AdminDashboard() {
     },
   ];
 
-  const pendingSchedule = schedule.filter(s => s.status === "pending").slice(0, 8);
+  function renderPopupContent() {
+    switch (popup) {
+      case "clients":
+        return (
+          <>
+            <DialogHeader>
+              <DialogTitle>Senarai Klien Aktif ({activeClients.length})</DialogTitle>
+            </DialogHeader>
+            <div className="divide-y divide-border max-h-80 overflow-y-auto">
+              {activeClients.length === 0 && (
+                <p className="text-sm text-muted-foreground py-4 text-center">Tiada klien aktif</p>
+              )}
+              {activeClients.map(c => (
+                <Link key={c.id} href={`/admin/clients/${c.id}`}>
+                  <a className="flex items-center gap-3 py-3 px-1 hover:bg-muted/30 rounded-lg transition-colors" onClick={() => setPopup(null)}>
+                    <div className="w-9 h-9 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
+                      <span className="text-primary font-semibold text-sm">{c.name[0]}</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground">{c.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {c.roomNumber ? `Bilik ${c.roomNumber}` : ""}
+                        {c.roomNumber && c.diagnosis ? " · " : ""}
+                        {c.diagnosis ?? ""}
+                      </p>
+                    </div>
+                  </a>
+                </Link>
+              ))}
+            </div>
+          </>
+        );
+
+      case "workers":
+        return (
+          <>
+            <DialogHeader>
+              <DialogTitle>Senarai Pekerja Aktif ({activeWorkers.length})</DialogTitle>
+            </DialogHeader>
+            <div className="divide-y divide-border max-h-80 overflow-y-auto">
+              {activeWorkers.length === 0 && (
+                <p className="text-sm text-muted-foreground py-4 text-center">Tiada pekerja aktif</p>
+              )}
+              {activeWorkers.map(w => (
+                <div key={w.id} className="flex items-center gap-3 py-3 px-1">
+                  <div className="w-9 h-9 bg-accent/15 rounded-full flex items-center justify-center shrink-0">
+                    <span className="text-accent font-semibold text-sm">{w.name[0]}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">{w.name}</p>
+                    <p className="text-xs text-muted-foreground">{w.email ?? w.phone ?? ""}</p>
+                  </div>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">Aktif</span>
+                </div>
+              ))}
+            </div>
+          </>
+        );
+
+      case "logs":
+        return (
+          <>
+            <DialogHeader>
+              <DialogTitle>Semua Log Hari Ini ({recentLogs.length})</DialogTitle>
+            </DialogHeader>
+            <div className="divide-y divide-border max-h-80 overflow-y-auto">
+              {recentLogs.length === 0 && (
+                <p className="text-sm text-muted-foreground py-4 text-center">Tiada log hari ini</p>
+              )}
+              {recentLogs.map(log => (
+                <div key={log.id} className="flex items-start gap-3 py-3 px-1">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">{log.activityLabel}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {log.clientName}
+                      {log.workerName ? ` — ${log.workerName}` : ""}
+                      {" · "}
+                      {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                  <StatusBadge status={log.status} />
+                </div>
+              ))}
+            </div>
+          </>
+        );
+
+      case "completed":
+        return (
+          <>
+            <DialogHeader>
+              <DialogTitle>Aktiviti Selesai Hari Ini ({completedLogs.length})</DialogTitle>
+            </DialogHeader>
+            <div className="divide-y divide-border max-h-80 overflow-y-auto">
+              {completedLogs.length === 0 && (
+                <p className="text-sm text-muted-foreground py-4 text-center">Tiada aktiviti selesai</p>
+              )}
+              {completedLogs.map(log => (
+                <div key={log.id} className="flex items-start gap-3 py-3 px-1">
+                  <CheckCircle size={16} className="text-green-600 mt-0.5 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">{log.activityLabel}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {log.clientName}
+                      {log.workerName ? ` — ${log.workerName}` : ""}
+                      {" · "}
+                      {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                    {log.notes && <p className="text-xs text-muted-foreground italic mt-0.5">"{log.notes}"</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        );
+
+      case "pending":
+        return (
+          <>
+            <DialogHeader>
+              <DialogTitle>Aktiviti Belum Dilakukan ({pendingSchedule.length})</DialogTitle>
+            </DialogHeader>
+            <div className="divide-y divide-border max-h-80 overflow-y-auto">
+              {pendingSchedule.length === 0 && (
+                <p className="text-sm text-muted-foreground py-4 text-center">Semua aktiviti telah dilakukan</p>
+              )}
+              {pendingSchedule.map((entry, i) => (
+                <div key={i} className="flex items-center gap-3 py-3 px-1">
+                  <span className="text-xs font-mono text-muted-foreground w-12 shrink-0">{entry.scheduledTime}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">{entry.activityLabel}</p>
+                    <p className="text-xs text-muted-foreground">{entry.clientName}</p>
+                  </div>
+                  <TypeBadge type={entry.activityType} />
+                </div>
+              ))}
+            </div>
+          </>
+        );
+
+      case "missed":
+        return (
+          <>
+            <DialogHeader>
+              <DialogTitle>Aktiviti Terlepas ({missedLogs.length})</DialogTitle>
+            </DialogHeader>
+            <div className="divide-y divide-border max-h-80 overflow-y-auto">
+              {missedLogs.length === 0 && (
+                <p className="text-sm text-muted-foreground py-4 text-center">Tiada aktiviti terlepas</p>
+              )}
+              {missedLogs.map(log => (
+                <div key={log.id} className="flex items-start gap-3 py-3 px-1">
+                  <XCircle size={16} className="text-destructive mt-0.5 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground">{log.activityLabel}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {log.clientName}
+                      {log.workerName ? ` — ${log.workerName}` : ""}
+                      {" · "}
+                      {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                    {log.notes && <p className="text-xs text-muted-foreground italic mt-0.5">"{log.notes}"</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        );
+
+      default:
+        return null;
+    }
+  }
 
   return (
     <AppShell>
@@ -101,17 +297,22 @@ export default function AdminDashboard() {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
-          {stats.map((s, i) => (
-            <div key={i} className="bg-card border border-card-border rounded-xl p-4 shadow-sm">
+          {stats.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => setPopup(s.key)}
+              className="bg-card border border-card-border rounded-xl p-4 shadow-sm text-left hover:shadow-md hover:border-primary/30 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer group"
+            >
               <div className={`w-10 h-10 ${s.color} rounded-lg flex items-center justify-center mb-3`}>
                 {s.icon}
               </div>
               <p className="text-2xl font-bold text-foreground">{s.value}</p>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-tight">{s.label}</p>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-tight group-hover:text-foreground transition-colors">{s.label}</p>
               {s.total !== undefined && (
                 <p className="text-xs text-muted-foreground">daripada {s.total}</p>
               )}
-            </div>
+              <p className="text-xs text-primary/60 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Klik untuk lihat →</p>
+            </button>
           ))}
         </div>
 
@@ -124,7 +325,7 @@ export default function AdminDashboard() {
               <div className="p-8 text-center text-muted-foreground text-sm">Semua aktiviti telah dilakukan</div>
             ) : (
               <div className="divide-y divide-border">
-                {pendingSchedule.map((entry, i) => (
+                {pendingSchedule.slice(0, 8).map((entry, i) => (
                   <div key={i} className="px-5 py-3 flex items-center gap-3">
                     <span className="text-xs font-mono text-muted-foreground w-12 shrink-0">{entry.scheduledTime}</span>
                     <div className="flex-1 min-w-0">
@@ -134,6 +335,14 @@ export default function AdminDashboard() {
                     <TypeBadge type={entry.activityType} />
                   </div>
                 ))}
+                {pendingSchedule.length > 8 && (
+                  <button
+                    onClick={() => setPopup("pending")}
+                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 transition-colors text-center"
+                  >
+                    +{pendingSchedule.length - 8} lagi — lihat semua
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -160,11 +369,25 @@ export default function AdminDashboard() {
                     <StatusBadge status={log.status} />
                   </div>
                 ))}
+                {recentLogs.length > 8 && (
+                  <button
+                    onClick={() => setPopup("logs")}
+                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 transition-colors text-center"
+                  >
+                    +{recentLogs.length - 8} lagi — lihat semua
+                  </button>
+                )}
               </div>
             )}
           </div>
         </div>
       </div>
+
+      <Dialog open={popup !== null} onOpenChange={(open) => !open && setPopup(null)}>
+        <DialogContent className="max-w-md">
+          {renderPopupContent()}
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
