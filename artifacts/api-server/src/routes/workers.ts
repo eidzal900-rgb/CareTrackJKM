@@ -1,0 +1,72 @@
+import { Router } from "express";
+import { db, workersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { z } from "zod/v4";
+import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
+
+const router = Router();
+
+router.get("/workers", async (req, res) => {
+  const workers = await db.select().from(workersTable).orderBy(workersTable.createdAt);
+  res.json(workers.map(w => ({
+    ...w,
+    createdAt: w.createdAt.toISOString(),
+  })));
+});
+
+router.post("/workers", async (req, res) => {
+  const body = CreateWorkerBody.parse(req.body);
+  const [worker] = await db.insert(workersTable).values({
+    name: body.name,
+    email: body.email,
+    phone: body.phone ?? null,
+    role: body.role,
+  }).returning();
+  res.status(201).json({ ...worker, createdAt: worker.createdAt.toISOString() });
+});
+
+router.get("/workers/:id", async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [worker] = await db.select().from(workersTable).where(eq(workersTable.id, id));
+  if (!worker) { res.status(404).json({ error: "Not found" }); return; }
+  res.json({ ...worker, createdAt: worker.createdAt.toISOString() });
+});
+
+router.patch("/workers/:id", async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const body = UpdateWorkerBody.parse(req.body);
+  const updates: Record<string, unknown> = {};
+  if (body.name != null) updates.name = body.name;
+  if (body.email != null) updates.email = body.email;
+  if (body.phone !== undefined) updates.phone = body.phone;
+  if (body.role != null) updates.role = body.role;
+  if (body.isActive != null) updates.isActive = body.isActive;
+  const [worker] = await db.update(workersTable).set(updates).where(eq(workersTable.id, id)).returning();
+  if (!worker) { res.status(404).json({ error: "Not found" }); return; }
+  res.json({ ...worker, createdAt: worker.createdAt.toISOString() });
+});
+
+router.delete("/workers/:id", async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  await db.delete(workersTable).where(eq(workersTable.id, id));
+  res.status(204).send();
+});
+
+router.get("/workers/:id/clients", async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const { clientsTable } = await import("@workspace/db");
+  const clients = await db.select().from(clientsTable).where(eq(clientsTable.assignedWorkerId, id));
+  const workers = await db.select().from(workersTable);
+  const workerMap = new Map(workers.map(w => [w.id, w.name]));
+  res.json(clients.map(c => ({
+    ...c,
+    assignedWorkerName: c.assignedWorkerId ? (workerMap.get(c.assignedWorkerId) ?? null) : null,
+    createdAt: c.createdAt.toISOString(),
+  })));
+});
+
+export default router;

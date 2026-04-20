@@ -3,13 +3,24 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Care Monitor API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: workers
+    description: Worker management
+  - name: clients
+    description: Client management
+  - name: schedules
+    description: Schedule configuration
+  - name: logs
+    description: Care activity logs
+  - name: dashboard
+    description: Dashboard and summary data
+
 paths:
   /healthz:
     get:
@@ -24,6 +35,356 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ===================== WORKERS =====================
+  /workers:
+    get:
+      operationId: getWorkers
+      tags: [workers]
+      summary: List all workers
+      responses:
+        "200":
+          description: List of workers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Worker"
+    post:
+      operationId: createWorker
+      tags: [workers]
+      summary: Create a new worker
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWorkerBody"
+      responses:
+        "201":
+          description: Worker created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Worker"
+
+  /workers/{id}:
+    get:
+      operationId: getWorker
+      tags: [workers]
+      summary: Get a specific worker
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Worker details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Worker"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateWorker
+      tags: [workers]
+      summary: Update a worker
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWorkerBody"
+      responses:
+        "200":
+          description: Updated worker
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Worker"
+    delete:
+      operationId: deleteWorker
+      tags: [workers]
+      summary: Delete a worker
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ===================== CLIENTS =====================
+  /clients:
+    get:
+      operationId: getClients
+      tags: [clients]
+      summary: List all clients
+      responses:
+        "200":
+          description: List of clients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+    post:
+      operationId: createClient
+      tags: [clients]
+      summary: Create a new client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClientBody"
+      responses:
+        "201":
+          description: Client created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+
+  /clients/{id}:
+    get:
+      operationId: getClient
+      tags: [clients]
+      summary: Get a specific client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Client details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateClient
+      tags: [clients]
+      summary: Update a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClientBody"
+      responses:
+        "200":
+          description: Updated client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+    delete:
+      operationId: deleteClient
+      tags: [clients]
+      summary: Delete a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ===================== SCHEDULES =====================
+  /clients/{id}/schedule:
+    get:
+      operationId: getClientSchedule
+      tags: [schedules]
+      summary: Get schedule for a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Client schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientSchedule"
+    put:
+      operationId: updateClientSchedule
+      tags: [schedules]
+      summary: Update schedule for a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateScheduleBody"
+      responses:
+        "200":
+          description: Updated schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientSchedule"
+
+  # ===================== CARE LOGS =====================
+  /clients/{id}/logs:
+    get:
+      operationId: getClientLogs
+      tags: [logs]
+      summary: Get care activity logs for a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: List of care logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CareLog"
+    post:
+      operationId: createCareLog
+      tags: [logs]
+      summary: Log a care activity for a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCareLogBody"
+      responses:
+        "201":
+          description: Care log created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareLog"
+
+  /logs:
+    get:
+      operationId: getAllLogs
+      tags: [logs]
+      summary: Get all care logs (admin view)
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+        - name: workerId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: List of all care logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CareLogWithDetails"
+
+  # ===================== DASHBOARD =====================
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get summary stats for admin dashboard
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/today-schedule:
+    get:
+      operationId: getTodaySchedule
+      tags: [dashboard]
+      summary: Get all scheduled activities for today across all clients
+      responses:
+        "200":
+          description: Today's schedule entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScheduleEntry"
+
+  /workers/{id}/clients:
+    get:
+      operationId: getWorkerClients
+      tags: [workers]
+      summary: Get clients assigned to a specific worker
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Clients assigned to worker
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +395,316 @@ components:
       required:
         - status
 
+    Worker:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        role:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - email
+        - role
+        - isActive
+        - createdAt
+
+    CreateWorkerBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        role:
+          type: string
+      required:
+        - name
+        - email
+        - role
+
+    UpdateWorkerBody:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+        isActive:
+          type: ["boolean", "null"]
+
+    Client:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        icNumber:
+          type: ["string", "null"]
+        dateOfBirth:
+          type: ["string", "null"]
+        gender:
+          type: ["string", "null"]
+        diagnosis:
+          type: ["string", "null"]
+        roomNumber:
+          type: ["string", "null"]
+        assignedWorkerId:
+          type: ["integer", "null"]
+        assignedWorkerName:
+          type: ["string", "null"]
+        medicationOption:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+        notes:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+        - medicationOption
+        - isActive
+        - createdAt
+
+    CreateClientBody:
+      type: object
+      properties:
+        name:
+          type: string
+        icNumber:
+          type: ["string", "null"]
+        dateOfBirth:
+          type: ["string", "null"]
+        gender:
+          type: ["string", "null"]
+        diagnosis:
+          type: ["string", "null"]
+        roomNumber:
+          type: ["string", "null"]
+        assignedWorkerId:
+          type: ["integer", "null"]
+        medicationOption:
+          type: string
+        notes:
+          type: ["string", "null"]
+      required:
+        - name
+        - medicationOption
+
+    UpdateClientBody:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        icNumber:
+          type: ["string", "null"]
+        dateOfBirth:
+          type: ["string", "null"]
+        gender:
+          type: ["string", "null"]
+        diagnosis:
+          type: ["string", "null"]
+        roomNumber:
+          type: ["string", "null"]
+        assignedWorkerId:
+          type: ["integer", "null"]
+        medicationOption:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        isActive:
+          type: ["boolean", "null"]
+
+    ClientSchedule:
+      type: object
+      properties:
+        clientId:
+          type: integer
+        a2piEnabled:
+          type: boolean
+        medicationOption:
+          type: string
+        adlEnabled:
+          type: boolean
+        customReminders:
+          type: array
+          items:
+            type: string
+      required:
+        - clientId
+        - a2piEnabled
+        - medicationOption
+        - adlEnabled
+
+    UpdateScheduleBody:
+      type: object
+      properties:
+        a2piEnabled:
+          type: ["boolean", "null"]
+        medicationOption:
+          type: ["string", "null"]
+        adlEnabled:
+          type: ["boolean", "null"]
+        customReminders:
+          type: ["array", "null"]
+          items:
+            type: string
+
+    CareLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        clientId:
+          type: integer
+        workerId:
+          type: ["integer", "null"]
+        activityType:
+          type: string
+        activityLabel:
+          type: string
+        status:
+          type: string
+        notes:
+          type: ["string", "null"]
+        loggedAt:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - clientId
+        - activityType
+        - activityLabel
+        - status
+        - loggedAt
+        - createdAt
+
+    CareLogWithDetails:
+      type: object
+      properties:
+        id:
+          type: integer
+        clientId:
+          type: integer
+        clientName:
+          type: string
+        workerId:
+          type: ["integer", "null"]
+        workerName:
+          type: ["string", "null"]
+        activityType:
+          type: string
+        activityLabel:
+          type: string
+        status:
+          type: string
+        notes:
+          type: ["string", "null"]
+        loggedAt:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - clientId
+        - clientName
+        - activityType
+        - activityLabel
+        - status
+        - loggedAt
+        - createdAt
+
+    CreateCareLogBody:
+      type: object
+      properties:
+        workerId:
+          type: ["integer", "null"]
+        activityType:
+          type: string
+        activityLabel:
+          type: string
+        status:
+          type: string
+        notes:
+          type: ["string", "null"]
+        loggedAt:
+          type: ["string", "null"]
+      required:
+        - activityType
+        - activityLabel
+        - status
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalClients:
+          type: integer
+        activeClients:
+          type: integer
+        totalWorkers:
+          type: integer
+        activeWorkers:
+          type: integer
+        logsToday:
+          type: integer
+        completedToday:
+          type: integer
+        pendingToday:
+          type: integer
+        missedToday:
+          type: integer
+      required:
+        - totalClients
+        - activeClients
+        - totalWorkers
+        - activeWorkers
+        - logsToday
+        - completedToday
+        - pendingToday
+        - missedToday
+
+    ScheduleEntry:
+      type: object
+      properties:
+        clientId:
+          type: integer
+        clientName:
+          type: string
+        activityType:
+          type: string
+        activityLabel:
+          type: string
+        scheduledTime:
+          type: string
+        status:
+          type: string
+        logId:
+          type: ["integer", "null"]
+      required:
+        - clientId
+        - clientName
+        - activityType
+        - activityLabel
+        - scheduledTime
+        - status
