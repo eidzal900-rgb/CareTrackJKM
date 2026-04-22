@@ -56,6 +56,10 @@ router.patch("/reports/:id", async (req, res) => {
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = UpdateReportBody.parse(req.body);
   const updates: Record<string, unknown> = {};
+  if (body.type != null) updates.type = body.type;
+  if (body.title != null) updates.title = body.title;
+  if (body.description != null) updates.description = body.description;
+  if (body.clientId !== undefined) updates.clientId = body.clientId;
   if (body.status != null) updates.status = body.status;
   if (body.adminResponse !== undefined) updates.adminResponse = body.adminResponse;
   const [report] = await db.update(reportsTable).set(updates).where(eq(reportsTable.id, id)).returning();

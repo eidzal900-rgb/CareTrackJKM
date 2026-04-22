@@ -7,6 +7,8 @@ import {
   useGetTodaySchedule,
   useGetReports,
   useCreateReport,
+  useUpdateReport,
+  useDeleteReport,
   getGetWorkerClientsQueryKey,
   getGetReportsQueryKey,
 } from "@workspace/api-client-react";
@@ -14,7 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   Users, ChevronRight, Clock, MessageSquareWarning, Plus,
-  AlertTriangle, MessageSquare,
+  AlertTriangle, MessageSquare, Pencil, Trash2,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -48,6 +50,8 @@ export default function WorkerDashboard() {
   const [, navigate] = useLocation();
   const [popup, setPopup] = useState<PopupType>(null);
   const [reportModal, setReportModal] = useState(false);
+  const [editReportId, setEditReportId] = useState<number | null>(null);
+  const [deleteReportId, setDeleteReportId] = useState<number | null>(null);
   const [reportForm, setReportForm] = useState({
     type: "report",
     title: "",
@@ -72,6 +76,8 @@ export default function WorkerDashboard() {
     { query: { enabled: !!workerId, queryKey: getGetReportsQueryKey({ workerId }) } }
   );
   const createReport = useCreateReport();
+  const updateReport = useUpdateReport();
+  const deleteReport = useDeleteReport();
 
   // Only show schedule entries assigned to this worker (or to clients they manage if no specific assignment)
   const mySchedule = schedule.filter(s =>
@@ -104,27 +110,72 @@ export default function WorkerDashboard() {
     },
   ];
 
+  const openCreateReport = () => {
+    setEditReportId(null);
+    setReportForm({ type: "report", title: "", description: "", clientId: "" });
+    setReportModal(true);
+  };
+
+  const openEditReport = (r: typeof myReports[0]) => {
+    setEditReportId(r.id);
+    setReportForm({
+      type: r.type,
+      title: r.title,
+      description: r.description,
+      clientId: r.clientId ? String(r.clientId) : "",
+    });
+    setReportModal(true);
+  };
+
   const handleSubmitReport = () => {
     if (!reportForm.title.trim() || !reportForm.description.trim()) {
       toast({ title: "Tajuk dan keterangan diperlukan", variant: "destructive" });
       return;
     }
-    createReport.mutate({
-      data: {
-        workerId,
-        clientId: reportForm.clientId ? parseInt(reportForm.clientId) : null,
-        type: reportForm.type,
-        title: reportForm.title,
-        description: reportForm.description,
-      }
-    }, {
+    const onDone = (created: boolean) => {
+      qc.invalidateQueries({ queryKey: getGetReportsQueryKey({ workerId }) });
+      setReportModal(false);
+      setEditReportId(null);
+      setReportForm({ type: "report", title: "", description: "", clientId: "" });
+      toast({ title: created ? "Laporan dihantar kepada admin" : "Laporan dikemaskini" });
+    };
+    if (editReportId != null) {
+      updateReport.mutate({
+        id: editReportId,
+        data: {
+          type: reportForm.type,
+          title: reportForm.title,
+          description: reportForm.description,
+          clientId: reportForm.clientId ? parseInt(reportForm.clientId) : null,
+        }
+      }, {
+        onSuccess: () => onDone(false),
+        onError: () => toast({ title: "Gagal kemaskini laporan", variant: "destructive" }),
+      });
+    } else {
+      createReport.mutate({
+        data: {
+          workerId,
+          clientId: reportForm.clientId ? parseInt(reportForm.clientId) : null,
+          type: reportForm.type,
+          title: reportForm.title,
+          description: reportForm.description,
+        }
+      }, {
+        onSuccess: () => onDone(true),
+        onError: () => toast({ title: "Gagal hantar laporan", variant: "destructive" }),
+      });
+    }
+  };
+
+  const handleDeleteReport = (id: number) => {
+    deleteReport.mutate({ id }, {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetReportsQueryKey({ workerId }) });
-        setReportModal(false);
-        setReportForm({ type: "report", title: "", description: "", clientId: "" });
-        toast({ title: "Laporan dihantar kepada admin" });
+        setDeleteReportId(null);
+        toast({ title: "Laporan dipadam" });
       },
-      onError: () => toast({ title: "Gagal hantar laporan", variant: "destructive" }),
+      onError: () => toast({ title: "Gagal padam laporan", variant: "destructive" }),
     });
   };
 
@@ -221,7 +272,7 @@ export default function WorkerDashboard() {
               <h2 className="font-semibold text-foreground">Laporan & Aduan Saya</h2>
             </div>
             <button
-              onClick={() => setReportModal(true)}
+              onClick={openCreateReport}
               className="flex items-center gap-1.5 bg-orange-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-orange-700 shadow-sm"
             >
               <Plus size={14} />
@@ -251,7 +302,9 @@ export default function WorkerDashboard() {
                           {r.status === "open" ? "Terbuka" : "Selesai"}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{r.description}</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {r.clientName ? `${r.clientName} · ` : ""}
                         {new Date(r.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                       </p>
                       {r.adminResponse && (
@@ -261,6 +314,24 @@ export default function WorkerDashboard() {
                         </div>
                       )}
                     </div>
+                    {r.status === "open" && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => openEditReport(r)}
+                          title="Edit laporan"
+                          className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+                        >
+                          <Pencil size={14} className="text-muted-foreground" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteReportId(r.id)}
+                          title="Padam laporan"
+                          className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                        >
+                          <Trash2 size={14} className="text-destructive" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -337,9 +408,9 @@ export default function WorkerDashboard() {
         <DialogContent className="max-w-md">{renderPopupContent()}</DialogContent>
       </Dialog>
 
-      <Dialog open={reportModal} onOpenChange={setReportModal}>
+      <Dialog open={reportModal} onOpenChange={(open) => { if (!open) { setReportModal(false); setEditReportId(null); } }}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Buat Laporan / Aduan</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editReportId ? "Kemaskini Laporan" : "Buat Laporan / Aduan"}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1.5">Jenis</label>
@@ -395,13 +466,30 @@ export default function WorkerDashboard() {
             </div>
           </div>
           <div className="flex gap-3 mt-2">
-            <button onClick={() => setReportModal(false)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+            <button onClick={() => { setReportModal(false); setEditReportId(null); }} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
             <button
               onClick={handleSubmitReport}
-              disabled={createReport.isPending}
+              disabled={createReport.isPending || updateReport.isPending}
               className="flex-1 bg-orange-600 text-white rounded-lg py-2.5 text-sm font-medium hover:bg-orange-700 disabled:opacity-50"
             >
-              Hantar
+              {editReportId ? "Kemaskini" : "Hantar"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteReportId !== null} onOpenChange={(open) => !open && setDeleteReportId(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Padam Laporan?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Tindakan ini tidak boleh diundur.</p>
+          <div className="flex gap-3 mt-2">
+            <button onClick={() => setDeleteReportId(null)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+            <button
+              onClick={() => deleteReportId && handleDeleteReport(deleteReportId)}
+              disabled={deleteReport.isPending}
+              className="flex-1 bg-destructive text-destructive-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-destructive/90 disabled:opacity-50"
+            >
+              Padam
             </button>
           </div>
         </DialogContent>

@@ -1026,6 +1026,14 @@ components:
     UpdateReportBody:
       type: object
       properties:
+        type:
+          type: ["string", "null"]
+        title:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        clientId:
+          type: ["integer", "null"]
         status:
           type: ["string", "null"]
         adminResponse:

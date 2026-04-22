@@ -491,6 +491,10 @@ export const UpdateReportParams = zod.object({
 });
 
 export const UpdateReportBody = zod.object({
+  type: zod.string().nullish(),
+  title: zod.string().nullish(),
+  description: zod.string().nullish(),
+  clientId: zod.number().nullish(),
   status: zod.string().nullish(),
   adminResponse: zod.string().nullish(),
 });

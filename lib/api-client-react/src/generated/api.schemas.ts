@@ -274,6 +274,14 @@ export interface CreateReportBody {
 
 export interface UpdateReportBody {
   /** @nullable */
+  type?: string | null;
+  /** @nullable */
+  title?: string | null;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  clientId?: number | null;
+  /** @nullable */
   status?: string | null;
   /** @nullable */
   adminResponse?: string | null;
