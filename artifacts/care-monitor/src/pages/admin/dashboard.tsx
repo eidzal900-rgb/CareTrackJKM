@@ -10,13 +10,18 @@ import {
   useGetWorkers,
   useGetReports,
   useUpdateReport,
+  useGetAnnouncements,
+  useCreateAnnouncement,
+  useDeleteAnnouncement,
   getGetReportsQueryKey,
+  getGetAnnouncementsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   Users, UserCheck, ClipboardList, CheckCircle, Clock, XCircle,
   MessageSquareWarning, AlertTriangle, MessageSquare, Check,
+  Megaphone, Trash2, Send,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -71,6 +76,49 @@ export default function AdminDashboard() {
   const { data: allWorkers = [] } = useGetWorkers();
   const { data: reports = [] } = useGetReports({});
   const updateReport = useUpdateReport();
+
+  const { data: announcements = [] } = useGetAnnouncements({});
+  const createAnnouncement = useCreateAnnouncement();
+  const deleteAnnouncement = useDeleteAnnouncement();
+  const [annTitle, setAnnTitle] = useState("");
+  const [annBody, setAnnBody] = useState("");
+  const [annAudience, setAnnAudience] = useState<"all" | "current_shift" | "workers" | "nurses">("all");
+
+  const handleCreateAnnouncement = () => {
+    if (!annTitle.trim() || !annBody.trim()) {
+      toast({ title: "Sila isi tajuk dan mesej", variant: "destructive" });
+      return;
+    }
+    createAnnouncement.mutate({
+      data: { title: annTitle.trim(), body: annBody.trim(), audience: annAudience },
+    }, {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getGetAnnouncementsQueryKey() });
+        setAnnTitle("");
+        setAnnBody("");
+        setAnnAudience("all");
+        toast({ title: "Pengumuman dihantar" });
+      },
+      onError: () => toast({ title: "Gagal hantar pengumuman", variant: "destructive" }),
+    });
+  };
+
+  const handleDeleteAnnouncement = (id: number) => {
+    deleteAnnouncement.mutate({ id }, {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getGetAnnouncementsQueryKey() });
+        toast({ title: "Pengumuman dipadam" });
+      },
+      onError: () => toast({ title: "Gagal padam", variant: "destructive" }),
+    });
+  };
+
+  const audienceLabel = (a: string) => {
+    if (a === "current_shift") return "Syif Semasa";
+    if (a === "workers") return "Pekerja Sahaja";
+    if (a === "nurses") return "Jururawat Sahaja";
+    return "Semua Staf";
+  };
 
   const pendingSchedule = schedule.filter(s => s.status === "pending");
   const completedLogs = recentLogs.filter(l => l.status === "completed");
@@ -252,6 +300,106 @@ export default function AdminDashboard() {
               <p className="text-xs text-primary/60 mt-1 opacity-0 group-hover:opacity-100">Klik untuk lihat →</p>
             </button>
           ))}
+        </div>
+
+        {/* Announcements section */}
+        <div className="bg-card border border-card-border rounded-xl shadow-sm mb-6">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Megaphone size={18} className="text-primary" />
+              <h2 className="font-semibold text-foreground">Pengumuman Kepada Staf</h2>
+            </div>
+            <span className="text-xs text-muted-foreground">{announcements.length} pengumuman</span>
+          </div>
+
+          <div className="p-5 space-y-3 border-b border-border bg-muted/20">
+            <div>
+              <label className="text-xs font-medium text-foreground block mb-1">Tajuk</label>
+              <input
+                type="text"
+                value={annTitle}
+                onChange={e => setAnnTitle(e.target.value)}
+                placeholder="cth: Mesyuarat staf jam 3 petang"
+                className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-foreground block mb-1">Mesej</label>
+              <textarea
+                value={annBody}
+                onChange={e => setAnnBody(e.target.value)}
+                placeholder="Tulis pengumuman..."
+                rows={3}
+                className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-foreground block mb-1.5">Hantar Kepada</label>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { v: "all", l: "Semua Staf" },
+                  { v: "current_shift", l: "Syif Semasa Sahaja" },
+                  { v: "workers", l: "Pekerja Sahaja" },
+                  { v: "nurses", l: "Jururawat Sahaja" },
+                ] as const).map(opt => (
+                  <button
+                    key={opt.v}
+                    onClick={() => setAnnAudience(opt.v)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      annAudience === opt.v
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background border-border text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {opt.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                onClick={handleCreateAnnouncement}
+                disabled={createAnnouncement.isPending}
+                className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
+              >
+                <Send size={14} />
+                Hantar Pengumuman
+              </button>
+            </div>
+          </div>
+
+          {announcements.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground text-sm">Belum ada pengumuman</div>
+          ) : (
+            <div className="divide-y divide-border max-h-80 overflow-y-auto">
+              {announcements.map(a => (
+                <div key={a.id} className="px-5 py-4 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                    <Megaphone size={15} className="text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-medium text-foreground">{a.title}</p>
+                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                        {audienceLabel(a.audience)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{a.body}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {new Date(a.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => handleDeleteAnnouncement(a.id)}
+                    className="text-muted-foreground hover:text-destructive p-1"
+                    title="Padam"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Reports section */}

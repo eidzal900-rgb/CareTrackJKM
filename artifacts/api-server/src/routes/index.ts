@@ -7,6 +7,7 @@ import careLogsRouter from "./careLogs";
 import dashboardRouter from "./dashboard";
 import customTasksRouter from "./customTasks";
 import reportsRouter from "./reports";
+import announcementsRouter from "./announcements";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(careLogsRouter);
 router.use(dashboardRouter);
 router.use(customTasksRouter);
 router.use(reportsRouter);
+router.use(announcementsRouter);
 
 export default router;

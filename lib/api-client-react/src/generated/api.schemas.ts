@@ -290,6 +290,20 @@ export interface UpdateReportBody {
   adminResponse?: string | null;
 }
 
+export interface Announcement {
+  id: number;
+  title: string;
+  body: string;
+  audience: string;
+  createdAt: string;
+}
+
+export interface CreateAnnouncementBody {
+  title: string;
+  body: string;
+  audience: string;
+}
+
 export type SetWorkerShiftBody = {
   active: boolean;
 };
@@ -321,4 +335,11 @@ export type GetReportsParams = {
    * @nullable
    */
   status?: string | null;
+};
+
+export type GetAnnouncementsParams = {
+  /**
+   * @nullable
+   */
+  forWorkerId?: number | null;
 };

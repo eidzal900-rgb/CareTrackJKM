@@ -11,15 +11,17 @@ import {
   useDeleteReport,
   useGetWorker,
   useSetWorkerShift,
+  useGetAnnouncements,
   getGetWorkerClientsQueryKey,
   getGetReportsQueryKey,
   getGetWorkerQueryKey,
+  getGetAnnouncementsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   Users, ChevronRight, Clock, MessageSquareWarning, Plus,
-  AlertTriangle, MessageSquare, Pencil, Trash2, Power, Circle,
+  AlertTriangle, MessageSquare, Pencil, Trash2, Power, Circle, Megaphone,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -77,6 +79,16 @@ export default function WorkerDashboard() {
     query: { enabled: !!workerId, queryKey: getGetWorkerQueryKey(workerId) }
   });
   const setShift = useSetWorkerShift();
+  const { data: announcements = [] } = useGetAnnouncements(
+    { forWorkerId: workerId },
+    { query: { enabled: !!workerId, queryKey: getGetAnnouncementsQueryKey({ forWorkerId: workerId }) } }
+  );
+  const audienceLabel = (a: string) => {
+    if (a === "current_shift") return "Syif Semasa";
+    if (a === "workers") return "Pekerja";
+    if (a === "nurses") return "Jururawat";
+    return "Semua Staf";
+  };
   const [shiftPrompt, setShiftPrompt] = useState(false);
   const [endShiftConfirm, setEndShiftConfirm] = useState(false);
 
@@ -308,6 +320,30 @@ export default function WorkerDashboard() {
             )
           )}
         </div>
+
+        {announcements.length > 0 && (
+          <div className="mb-6 space-y-2">
+            {announcements.slice(0, 5).map(a => (
+              <div key={a.id} className="bg-primary/5 border border-primary/20 rounded-xl p-4 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+                  <Megaphone size={16} className="text-primary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-semibold text-foreground">{a.title}</p>
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-medium">
+                      {audienceLabel(a.audience)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{a.body}</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {new Date(a.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           {stats.map((s) => (

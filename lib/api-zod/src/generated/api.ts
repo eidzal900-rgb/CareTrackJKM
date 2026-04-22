@@ -548,3 +548,35 @@ export const UpdateReportResponse = zod.object({
 export const DeleteReportParams = zod.object({
   id: zod.coerce.number(),
 });
+
+/**
+ * @summary List announcements (optionally filter to those visible to a worker)
+ */
+export const GetAnnouncementsQueryParams = zod.object({
+  forWorkerId: zod.coerce.number().nullish(),
+});
+
+export const GetAnnouncementsResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  body: zod.string(),
+  audience: zod.string(),
+  createdAt: zod.string(),
+});
+export const GetAnnouncementsResponse = zod.array(GetAnnouncementsResponseItem);
+
+/**
+ * @summary Create an announcement
+ */
+export const CreateAnnouncementBody = zod.object({
+  title: zod.string(),
+  body: zod.string(),
+  audience: zod.string(),
+});
+
+/**
+ * @summary Delete an announcement
+ */
+export const DeleteAnnouncementParams = zod.object({
+  id: zod.coerce.number(),
+});
