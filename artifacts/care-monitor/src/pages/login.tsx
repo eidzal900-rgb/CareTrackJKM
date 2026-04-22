@@ -16,12 +16,15 @@ export default function LoginPage() {
     if (!selectedRole) return;
     if (selectedRole === "worker" && !selectedWorkerId) return;
     const worker = activeWorkers.find(w => w.id === selectedWorkerId);
+    // Supervisor workers get full admin access
+    const effectiveRole: "admin" | "worker" =
+      selectedRole === "worker" && worker?.role === "supervisor" ? "admin" : selectedRole;
     setAuth({
-      role: selectedRole,
+      role: effectiveRole,
       workerId: selectedRole === "worker" ? selectedWorkerId : null,
       workerName: selectedRole === "worker" && worker ? worker.name : null,
     });
-    navigate(selectedRole === "admin" ? "/" : "/worker");
+    navigate(effectiveRole === "admin" ? "/" : "/worker");
   };
 
   return (
