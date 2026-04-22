@@ -5,12 +5,17 @@ import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
 
 const router = Router();
 
-router.get("/workers", async (_req, res) => {
-  const workers = await db.select().from(workersTable).orderBy(workersTable.createdAt);
-  res.json(workers.map(w => ({
+function shapeWorker(w: typeof workersTable.$inferSelect) {
+  return {
     ...w,
     createdAt: w.createdAt.toISOString(),
-  })));
+    shiftStartedAt: w.shiftStartedAt ? w.shiftStartedAt.toISOString() : null,
+  };
+}
+
+router.get("/workers", async (_req, res) => {
+  const workers = await db.select().from(workersTable).orderBy(workersTable.createdAt);
+  res.json(workers.map(shapeWorker));
 });
 
 router.post("/workers", async (req, res) => {
@@ -21,7 +26,7 @@ router.post("/workers", async (req, res) => {
     phone: body.phone ?? null,
     role: body.role,
   }).returning();
-  res.status(201).json({ ...worker, createdAt: worker.createdAt.toISOString() });
+  res.status(201).json(shapeWorker(worker));
 });
 
 router.get("/workers/:id", async (req, res) => {
@@ -29,7 +34,7 @@ router.get("/workers/:id", async (req, res) => {
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const [worker] = await db.select().from(workersTable).where(eq(workersTable.id, id));
   if (!worker) { res.status(404).json({ error: "Not found" }); return; }
-  res.json({ ...worker, createdAt: worker.createdAt.toISOString() });
+  res.json(shapeWorker(worker));
 });
 
 router.patch("/workers/:id", async (req, res) => {
@@ -44,7 +49,7 @@ router.patch("/workers/:id", async (req, res) => {
   if (body.isActive != null) updates.isActive = body.isActive;
   const [worker] = await db.update(workersTable).set(updates).where(eq(workersTable.id, id)).returning();
   if (!worker) { res.status(404).json({ error: "Not found" }); return; }
-  res.json({ ...worker, createdAt: worker.createdAt.toISOString() });
+  res.json(shapeWorker(worker));
 });
 
 router.delete("/workers/:id", async (req, res) => {
@@ -52,6 +57,22 @@ router.delete("/workers/:id", async (req, res) => {
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   await db.delete(workersTable).where(eq(workersTable.id, id));
   res.status(204).send();
+});
+
+router.patch("/workers/:id/shift", async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const active = !!req.body?.active;
+  const [worker] = await db.update(workersTable).set({
+    isOnline: active,
+    shiftStartedAt: active ? new Date() : null,
+  }).where(eq(workersTable.id, id)).returning();
+  if (!worker) { res.status(404).json({ error: "Not found" }); return; }
+  res.json({
+    ...worker,
+    createdAt: worker.createdAt.toISOString(),
+    shiftStartedAt: worker.shiftStartedAt ? worker.shiftStartedAt.toISOString() : null,
+  });
 });
 
 router.get("/workers/:id/clients", async (req, res) => {

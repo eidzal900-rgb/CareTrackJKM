@@ -25,6 +25,8 @@ export const GetWorkersResponseItem = zod.object({
   phone: zod.string().nullish(),
   role: zod.string(),
   isActive: zod.boolean(),
+  isOnline: zod.boolean(),
+  shiftStartedAt: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const GetWorkersResponse = zod.array(GetWorkersResponseItem);
@@ -53,6 +55,8 @@ export const GetWorkerResponse = zod.object({
   phone: zod.string().nullish(),
   role: zod.string(),
   isActive: zod.boolean(),
+  isOnline: zod.boolean(),
+  shiftStartedAt: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -78,6 +82,8 @@ export const UpdateWorkerResponse = zod.object({
   phone: zod.string().nullish(),
   role: zod.string(),
   isActive: zod.boolean(),
+  isOnline: zod.boolean(),
+  shiftStartedAt: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -86,6 +92,29 @@ export const UpdateWorkerResponse = zod.object({
  */
 export const DeleteWorkerParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Start or end a worker's shift
+ */
+export const SetWorkerShiftParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SetWorkerShiftBody = zod.object({
+  active: zod.boolean(),
+});
+
+export const SetWorkerShiftResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  role: zod.string(),
+  isActive: zod.boolean(),
+  isOnline: zod.boolean(),
+  shiftStartedAt: zod.string().nullish(),
+  createdAt: zod.string(),
 });
 
 /**

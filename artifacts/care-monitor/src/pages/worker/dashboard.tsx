@@ -9,14 +9,17 @@ import {
   useCreateReport,
   useUpdateReport,
   useDeleteReport,
+  useGetWorker,
+  useSetWorkerShift,
   getGetWorkerClientsQueryKey,
   getGetReportsQueryKey,
+  getGetWorkerQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   Users, ChevronRight, Clock, MessageSquareWarning, Plus,
-  AlertTriangle, MessageSquare, Pencil, Trash2,
+  AlertTriangle, MessageSquare, Pencil, Trash2, Power, Circle,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -70,6 +73,36 @@ export default function WorkerDashboard() {
   const { data: clients = [], isLoading } = useGetWorkerClients(workerId, {
     query: { enabled: !!workerId, queryKey: getGetWorkerClientsQueryKey(workerId) }
   });
+  const { data: workerInfo } = useGetWorker(workerId, {
+    query: { enabled: !!workerId, queryKey: getGetWorkerQueryKey(workerId) }
+  });
+  const setShift = useSetWorkerShift();
+  const [shiftPrompt, setShiftPrompt] = useState(false);
+  const [endShiftConfirm, setEndShiftConfirm] = useState(false);
+
+  // After login: ask "start shift?" if not already online and not asked today
+  useEffect(() => {
+    if (!workerInfo || !workerId) return;
+    const todayKey = `shiftPromptShown_${workerId}_${new Date().toISOString().split("T")[0]}`;
+    if (workerInfo.isOnline) return; // already on shift
+    if (localStorage.getItem(todayKey)) return; // already asked today
+    setShiftPrompt(true);
+    localStorage.setItem(todayKey, "1");
+  }, [workerInfo, workerId]);
+
+  const handleSetShift = (active: boolean) => {
+    setShift.mutate({ id: workerId, data: { active } }, {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getGetWorkerQueryKey(workerId) });
+        setShiftPrompt(false);
+        setEndShiftConfirm(false);
+        toast({
+          title: active ? "Syif bermula — anda kini dalam talian" : "Syif tamat — anda kini luar talian",
+        });
+      },
+      onError: () => toast({ title: "Gagal kemaskini status syif", variant: "destructive" }),
+    });
+  };
   const { data: schedule = [] } = useGetTodaySchedule();
   const { data: myReports = [] } = useGetReports(
     { workerId },
@@ -237,11 +270,43 @@ export default function WorkerDashboard() {
   return (
     <AppShell>
       <div className="p-6 max-w-4xl mx-auto">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground">Selamat datang, {auth?.workerName ?? "Pekerja"}</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">
-            {new Date().toLocaleDateString("ms-MY", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-          </p>
+        <div className="mb-6 flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Selamat datang, {auth?.workerName ?? "Pekerja"}</h1>
+            <p className="text-muted-foreground text-sm mt-0.5">
+              {new Date().toLocaleDateString("ms-MY", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+            </p>
+          </div>
+          {workerInfo && (
+            workerInfo.isOnline ? (
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 bg-green-50 border border-green-200 text-green-800 px-3 py-2 rounded-lg text-sm font-medium">
+                  <Circle size={8} className="fill-green-600 text-green-600 animate-pulse" />
+                  <span>Dalam talian</span>
+                  {workerInfo.shiftStartedAt && (
+                    <span className="text-xs text-green-700/80">
+                      sejak {new Date(workerInfo.shiftStartedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  )}
+                </div>
+                <button
+                  onClick={() => setEndShiftConfirm(true)}
+                  className="flex items-center gap-1.5 border border-border text-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted"
+                >
+                  <Power size={14} />
+                  Tamat Syif
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setShiftPrompt(true)}
+                className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"
+              >
+                <Power size={14} />
+                Mula Syif
+              </button>
+            )
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -473,6 +538,52 @@ export default function WorkerDashboard() {
               className="flex-1 bg-orange-600 text-white rounded-lg py-2.5 text-sm font-medium hover:bg-orange-700 disabled:opacity-50"
             >
               {editReportId ? "Kemaskini" : "Hantar"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={shiftPrompt} onOpenChange={(open) => !open && setShiftPrompt(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Mula Syif Sekarang?</DialogTitle></DialogHeader>
+          <div className="flex items-center justify-center py-4">
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+              <Power size={28} className="text-primary" />
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground text-center">
+            Tandakan diri anda sebagai <strong className="text-foreground">dalam talian</strong> dan mula syif kerja anda?
+          </p>
+          <div className="flex gap-3 mt-2">
+            <button
+              onClick={() => setShiftPrompt(false)}
+              className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted"
+            >
+              Tidak
+            </button>
+            <button
+              onClick={() => handleSetShift(true)}
+              disabled={setShift.isPending}
+              className="flex-1 bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
+            >
+              Ya, Mula Syif
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={endShiftConfirm} onOpenChange={(open) => !open && setEndShiftConfirm(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Tamatkan Syif?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Anda akan ditandakan sebagai luar talian.</p>
+          <div className="flex gap-3 mt-2">
+            <button onClick={() => setEndShiftConfirm(false)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+            <button
+              onClick={() => handleSetShift(false)}
+              disabled={setShift.isPending}
+              className="flex-1 bg-destructive text-destructive-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-destructive/90 disabled:opacity-50"
+            >
+              Tamat Syif
             </button>
           </div>
         </DialogContent>

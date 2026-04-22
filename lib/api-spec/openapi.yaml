@@ -129,6 +129,34 @@ paths:
       responses:
         "204":
           description: Deleted
+  /workers/{id}/shift:
+    patch:
+      operationId: setWorkerShift
+      tags: [workers]
+      summary: Start or end a worker's shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                active:
+                  type: boolean
+              required: [active]
+      responses:
+        "200":
+          description: Updated worker
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Worker"
 
   # ===================== CLIENTS =====================
   /clients:
@@ -598,6 +626,10 @@ components:
           type: string
         isActive:
           type: boolean
+        isOnline:
+          type: boolean
+        shiftStartedAt:
+          type: ["string", "null"]
         createdAt:
           type: string
       required:
@@ -606,6 +638,7 @@ components:
         - email
         - role
         - isActive
+        - isOnline
         - createdAt
 
     CreateWorkerBody:

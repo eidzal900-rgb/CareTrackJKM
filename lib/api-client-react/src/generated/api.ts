@@ -34,6 +34,7 @@ import type {
   HealthStatus,
   Report,
   ScheduleEntry,
+  SetWorkerShiftBody,
   UpdateClientBody,
   UpdateCustomTaskBody,
   UpdateReportBody,
@@ -540,6 +541,93 @@ export const useDeleteWorker = <
   TContext
 > => {
   return useMutation(getDeleteWorkerMutationOptions(options));
+};
+
+/**
+ * @summary Start or end a worker's shift
+ */
+export const getSetWorkerShiftUrl = (id: number) => {
+  return `/api/workers/${id}/shift`;
+};
+
+export const setWorkerShift = async (
+  id: number,
+  setWorkerShiftBody: SetWorkerShiftBody,
+  options?: RequestInit,
+): Promise<Worker> => {
+  return customFetch<Worker>(getSetWorkerShiftUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(setWorkerShiftBody),
+  });
+};
+
+export const getSetWorkerShiftMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setWorkerShift>>,
+    TError,
+    { id: number; data: BodyType<SetWorkerShiftBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setWorkerShift>>,
+  TError,
+  { id: number; data: BodyType<SetWorkerShiftBody> },
+  TContext
+> => {
+  const mutationKey = ["setWorkerShift"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setWorkerShift>>,
+    { id: number; data: BodyType<SetWorkerShiftBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setWorkerShift(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetWorkerShiftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setWorkerShift>>
+>;
+export type SetWorkerShiftMutationBody = BodyType<SetWorkerShiftBody>;
+export type SetWorkerShiftMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Start or end a worker's shift
+ */
+export const useSetWorkerShift = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setWorkerShift>>,
+    TError,
+    { id: number; data: BodyType<SetWorkerShiftBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setWorkerShift>>,
+  TError,
+  { id: number; data: BodyType<SetWorkerShiftBody> },
+  TContext
+> => {
+  return useMutation(getSetWorkerShiftMutationOptions(options));
 };
 
 /**

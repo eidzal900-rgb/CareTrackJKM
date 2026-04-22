@@ -17,6 +17,9 @@ export interface Worker {
   phone?: string | null;
   role: string;
   isActive: boolean;
+  isOnline: boolean;
+  /** @nullable */
+  shiftStartedAt?: string | null;
   createdAt: string;
 }
 
@@ -286,6 +289,10 @@ export interface UpdateReportBody {
   /** @nullable */
   adminResponse?: string | null;
 }
+
+export type SetWorkerShiftBody = {
+  active: boolean;
+};
 
 export type GetClientLogsParams = {
   /**
