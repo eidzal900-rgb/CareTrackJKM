@@ -58,6 +58,10 @@ export interface Client {
   assignedWorkerId?: number | null;
   /** @nullable */
   assignedWorkerName?: string | null;
+  /** @nullable */
+  assignedNurseId?: number | null;
+  /** @nullable */
+  assignedNurseName?: string | null;
   medicationOption: string;
   isActive: boolean;
   createdAt: string;
@@ -79,9 +83,13 @@ export interface CreateClientBody {
   roomNumber?: string | null;
   /** @nullable */
   assignedWorkerId?: number | null;
+  /** @nullable */
+  assignedNurseId?: number | null;
   medicationOption: string;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  autoAssign?: boolean | null;
 }
 
 export interface UpdateClientBody {
@@ -99,6 +107,8 @@ export interface UpdateClientBody {
   roomNumber?: string | null;
   /** @nullable */
   assignedWorkerId?: number | null;
+  /** @nullable */
+  assignedNurseId?: number | null;
   /** @nullable */
   medicationOption?: string | null;
   /** @nullable */
@@ -189,6 +199,84 @@ export interface ScheduleEntry {
   status: string;
   /** @nullable */
   logId?: number | null;
+  /** @nullable */
+  assignedWorkerId?: number | null;
+  /** @nullable */
+  assignedWorkerName?: string | null;
+}
+
+export interface CustomTask {
+  id: number;
+  clientId: number;
+  /** @nullable */
+  clientName?: string | null;
+  label: string;
+  scheduledTime: string;
+  taskType: string;
+  /** @nullable */
+  assignedWorkerId?: number | null;
+  /** @nullable */
+  assignedWorkerName?: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CreateCustomTaskBody {
+  label: string;
+  scheduledTime: string;
+  /** @nullable */
+  taskType?: string | null;
+  /** @nullable */
+  assignedWorkerId?: number | null;
+}
+
+export interface UpdateCustomTaskBody {
+  /** @nullable */
+  label?: string | null;
+  /** @nullable */
+  scheduledTime?: string | null;
+  /** @nullable */
+  taskType?: string | null;
+  /** @nullable */
+  assignedWorkerId?: number | null;
+  /** @nullable */
+  isActive?: boolean | null;
+}
+
+export interface Report {
+  id: number;
+  /** @nullable */
+  workerId?: number | null;
+  /** @nullable */
+  workerName?: string | null;
+  /** @nullable */
+  clientId?: number | null;
+  /** @nullable */
+  clientName?: string | null;
+  type: string;
+  title: string;
+  description: string;
+  status: string;
+  /** @nullable */
+  adminResponse?: string | null;
+  createdAt: string;
+}
+
+export interface CreateReportBody {
+  /** @nullable */
+  workerId?: number | null;
+  /** @nullable */
+  clientId?: number | null;
+  type: string;
+  title: string;
+  description: string;
+}
+
+export interface UpdateReportBody {
+  /** @nullable */
+  status?: string | null;
+  /** @nullable */
+  adminResponse?: string | null;
 }
 
 export type GetClientLogsParams = {
@@ -207,4 +295,15 @@ export type GetAllLogsParams = {
    * @nullable
    */
   workerId?: number | null;
+};
+
+export type GetReportsParams = {
+  /**
+   * @nullable
+   */
+  workerId?: number | null;
+  /**
+   * @nullable
+   */
+  status?: string | null;
 };

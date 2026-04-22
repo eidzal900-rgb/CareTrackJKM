@@ -12,6 +12,7 @@ export const clientsTable = pgTable("clients", {
   diagnosis: text("diagnosis"),
   roomNumber: text("room_number"),
   assignedWorkerId: integer("assigned_worker_id").references(() => workersTable.id),
+  assignedNurseId: integer("assigned_nurse_id").references(() => workersTable.id),
   medicationOption: text("medication_option").notNull().default("option1"),
   isActive: boolean("is_active").notNull().default(true),
   notes: text("notes"),

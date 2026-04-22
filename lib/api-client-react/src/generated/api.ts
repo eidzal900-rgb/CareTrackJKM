@@ -23,13 +23,20 @@ import type {
   ClientSchedule,
   CreateCareLogBody,
   CreateClientBody,
+  CreateCustomTaskBody,
+  CreateReportBody,
   CreateWorkerBody,
+  CustomTask,
   DashboardSummary,
   GetAllLogsParams,
   GetClientLogsParams,
+  GetReportsParams,
   HealthStatus,
+  Report,
   ScheduleEntry,
   UpdateClientBody,
+  UpdateCustomTaskBody,
+  UpdateReportBody,
   UpdateScheduleBody,
   UpdateWorkerBody,
   Worker,
@@ -1650,3 +1657,783 @@ export function useGetWorkerClients<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Auto-assign a worker and a nurse to a client based on workload
+ */
+export const getAutoAssignClientUrl = (id: number) => {
+  return `/api/clients/${id}/auto-assign`;
+};
+
+export const autoAssignClient = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Client> => {
+  return customFetch<Client>(getAutoAssignClientUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAutoAssignClientMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof autoAssignClient>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof autoAssignClient>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["autoAssignClient"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof autoAssignClient>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return autoAssignClient(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AutoAssignClientMutationResult = NonNullable<
+  Awaited<ReturnType<typeof autoAssignClient>>
+>;
+
+export type AutoAssignClientMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Auto-assign a worker and a nurse to a client based on workload
+ */
+export const useAutoAssignClient = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof autoAssignClient>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof autoAssignClient>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getAutoAssignClientMutationOptions(options));
+};
+
+/**
+ * @summary List custom tasks for a client
+ */
+export const getGetCustomTasksUrl = (id: number) => {
+  return `/api/clients/${id}/custom-tasks`;
+};
+
+export const getCustomTasks = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CustomTask[]> => {
+  return customFetch<CustomTask[]>(getGetCustomTasksUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCustomTasksQueryKey = (id: number) => {
+  return [`/api/clients/${id}/custom-tasks`] as const;
+};
+
+export const getGetCustomTasksQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCustomTasks>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCustomTasks>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCustomTasksQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomTasks>>> = ({
+    signal,
+  }) => getCustomTasks(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCustomTasks>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCustomTasksQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCustomTasks>>
+>;
+export type GetCustomTasksQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List custom tasks for a client
+ */
+
+export function useGetCustomTasks<
+  TData = Awaited<ReturnType<typeof getCustomTasks>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCustomTasks>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCustomTasksQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add a custom task for a client
+ */
+export const getCreateCustomTaskUrl = (id: number) => {
+  return `/api/clients/${id}/custom-tasks`;
+};
+
+export const createCustomTask = async (
+  id: number,
+  createCustomTaskBody: CreateCustomTaskBody,
+  options?: RequestInit,
+): Promise<CustomTask> => {
+  return customFetch<CustomTask>(getCreateCustomTaskUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createCustomTaskBody),
+  });
+};
+
+export const getCreateCustomTaskMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCustomTask>>,
+    TError,
+    { id: number; data: BodyType<CreateCustomTaskBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createCustomTask>>,
+  TError,
+  { id: number; data: BodyType<CreateCustomTaskBody> },
+  TContext
+> => {
+  const mutationKey = ["createCustomTask"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createCustomTask>>,
+    { id: number; data: BodyType<CreateCustomTaskBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createCustomTask(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateCustomTaskMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createCustomTask>>
+>;
+export type CreateCustomTaskMutationBody = BodyType<CreateCustomTaskBody>;
+export type CreateCustomTaskMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add a custom task for a client
+ */
+export const useCreateCustomTask = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCustomTask>>,
+    TError,
+    { id: number; data: BodyType<CreateCustomTaskBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createCustomTask>>,
+  TError,
+  { id: number; data: BodyType<CreateCustomTaskBody> },
+  TContext
+> => {
+  return useMutation(getCreateCustomTaskMutationOptions(options));
+};
+
+/**
+ * @summary Update a custom task
+ */
+export const getUpdateCustomTaskUrl = (taskId: number) => {
+  return `/api/custom-tasks/${taskId}`;
+};
+
+export const updateCustomTask = async (
+  taskId: number,
+  updateCustomTaskBody: UpdateCustomTaskBody,
+  options?: RequestInit,
+): Promise<CustomTask> => {
+  return customFetch<CustomTask>(getUpdateCustomTaskUrl(taskId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCustomTaskBody),
+  });
+};
+
+export const getUpdateCustomTaskMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCustomTask>>,
+    TError,
+    { taskId: number; data: BodyType<UpdateCustomTaskBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateCustomTask>>,
+  TError,
+  { taskId: number; data: BodyType<UpdateCustomTaskBody> },
+  TContext
+> => {
+  const mutationKey = ["updateCustomTask"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateCustomTask>>,
+    { taskId: number; data: BodyType<UpdateCustomTaskBody> }
+  > = (props) => {
+    const { taskId, data } = props ?? {};
+
+    return updateCustomTask(taskId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateCustomTaskMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateCustomTask>>
+>;
+export type UpdateCustomTaskMutationBody = BodyType<UpdateCustomTaskBody>;
+export type UpdateCustomTaskMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a custom task
+ */
+export const useUpdateCustomTask = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCustomTask>>,
+    TError,
+    { taskId: number; data: BodyType<UpdateCustomTaskBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateCustomTask>>,
+  TError,
+  { taskId: number; data: BodyType<UpdateCustomTaskBody> },
+  TContext
+> => {
+  return useMutation(getUpdateCustomTaskMutationOptions(options));
+};
+
+/**
+ * @summary Delete a custom task
+ */
+export const getDeleteCustomTaskUrl = (taskId: number) => {
+  return `/api/custom-tasks/${taskId}`;
+};
+
+export const deleteCustomTask = async (
+  taskId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteCustomTaskUrl(taskId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteCustomTaskMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCustomTask>>,
+    TError,
+    { taskId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteCustomTask>>,
+  TError,
+  { taskId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteCustomTask"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteCustomTask>>,
+    { taskId: number }
+  > = (props) => {
+    const { taskId } = props ?? {};
+
+    return deleteCustomTask(taskId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteCustomTaskMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteCustomTask>>
+>;
+
+export type DeleteCustomTaskMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a custom task
+ */
+export const useDeleteCustomTask = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCustomTask>>,
+    TError,
+    { taskId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteCustomTask>>,
+  TError,
+  { taskId: number },
+  TContext
+> => {
+  return useMutation(getDeleteCustomTaskMutationOptions(options));
+};
+
+/**
+ * @summary List all reports
+ */
+export const getGetReportsUrl = (params?: GetReportsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports?${stringifiedParams}`
+    : `/api/reports`;
+};
+
+export const getReports = async (
+  params?: GetReportsParams,
+  options?: RequestInit,
+): Promise<Report[]> => {
+  return customFetch<Report[]>(getGetReportsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReportsQueryKey = (params?: GetReportsParams) => {
+  return [`/api/reports`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetReportsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReports>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReports>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetReportsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getReports>>> = ({
+    signal,
+  }) => getReports(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReports>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReportsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReports>>
+>;
+export type GetReportsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all reports
+ */
+
+export function useGetReports<
+  TData = Awaited<ReturnType<typeof getReports>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReports>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReportsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Submit a new report or complaint
+ */
+export const getCreateReportUrl = () => {
+  return `/api/reports`;
+};
+
+export const createReport = async (
+  createReportBody: CreateReportBody,
+  options?: RequestInit,
+): Promise<Report> => {
+  return customFetch<Report>(getCreateReportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createReportBody),
+  });
+};
+
+export const getCreateReportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createReport>>,
+    TError,
+    { data: BodyType<CreateReportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createReport>>,
+  TError,
+  { data: BodyType<CreateReportBody> },
+  TContext
+> => {
+  const mutationKey = ["createReport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createReport>>,
+    { data: BodyType<CreateReportBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createReport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createReport>>
+>;
+export type CreateReportMutationBody = BodyType<CreateReportBody>;
+export type CreateReportMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Submit a new report or complaint
+ */
+export const useCreateReport = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createReport>>,
+    TError,
+    { data: BodyType<CreateReportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createReport>>,
+  TError,
+  { data: BodyType<CreateReportBody> },
+  TContext
+> => {
+  return useMutation(getCreateReportMutationOptions(options));
+};
+
+/**
+ * @summary Update report status or admin response
+ */
+export const getUpdateReportUrl = (id: number) => {
+  return `/api/reports/${id}`;
+};
+
+export const updateReport = async (
+  id: number,
+  updateReportBody: UpdateReportBody,
+  options?: RequestInit,
+): Promise<Report> => {
+  return customFetch<Report>(getUpdateReportUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateReportBody),
+  });
+};
+
+export const getUpdateReportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateReport>>,
+    TError,
+    { id: number; data: BodyType<UpdateReportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateReport>>,
+  TError,
+  { id: number; data: BodyType<UpdateReportBody> },
+  TContext
+> => {
+  const mutationKey = ["updateReport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateReport>>,
+    { id: number; data: BodyType<UpdateReportBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateReport(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateReport>>
+>;
+export type UpdateReportMutationBody = BodyType<UpdateReportBody>;
+export type UpdateReportMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update report status or admin response
+ */
+export const useUpdateReport = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateReport>>,
+    TError,
+    { id: number; data: BodyType<UpdateReportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateReport>>,
+  TError,
+  { id: number; data: BodyType<UpdateReportBody> },
+  TContext
+> => {
+  return useMutation(getUpdateReportMutationOptions(options));
+};
+
+/**
+ * @summary Delete a report
+ */
+export const getDeleteReportUrl = (id: number) => {
+  return `/api/reports/${id}`;
+};
+
+export const deleteReport = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteReportUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteReportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteReport>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteReport>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteReport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteReport>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteReport(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteReport>>
+>;
+
+export type DeleteReportMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a report
+ */
+export const useDeleteReport = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteReport>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteReport>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteReportMutationOptions(options));
+};

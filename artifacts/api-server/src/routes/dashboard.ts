@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, careLogsTable, clientsTable, workersTable } from "@workspace/db";
+import { db, careLogsTable, clientsTable, workersTable, customTasksTable } from "@workspace/db";
 import { eq, gte, lt, and } from "drizzle-orm";
 
 const ADL_SCHEDULE = [
@@ -26,7 +26,7 @@ const A2PI_HOURS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
 
 const router = Router();
 
-router.get("/dashboard/summary", async (req, res) => {
+router.get("/dashboard/summary", async (_req, res) => {
   const allClients = await db.select().from(clientsTable);
   const allWorkers = await db.select().from(workersTable);
 
@@ -53,8 +53,11 @@ router.get("/dashboard/summary", async (req, res) => {
   });
 });
 
-router.get("/dashboard/today-schedule", async (req, res) => {
+router.get("/dashboard/today-schedule", async (_req, res) => {
   const clients = await db.select().from(clientsTable).where(eq(clientsTable.isActive, true));
+  const workers = await db.select().from(workersTable);
+  const customTasks = await db.select().from(customTasksTable).where(eq(customTasksTable.isActive, true));
+  const workerMap = new Map(workers.map(w => [w.id, w.name]));
 
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -71,56 +74,62 @@ router.get("/dashboard/today-schedule", async (req, res) => {
     scheduledTime: string;
     status: string;
     logId: number | null;
+    assignedWorkerId: number | null;
+    assignedWorkerName: string | null;
   }> = [];
 
+  function pushEntry(
+    client: typeof clients[number],
+    activityType: string,
+    activityLabel: string,
+    scheduledTime: string,
+    assignedWorkerId: number | null,
+  ) {
+    const existingLog = todayLogs.find(
+      l => l.clientId === client.id && l.activityType === activityType && l.activityLabel === activityLabel
+    );
+    entries.push({
+      clientId: client.id,
+      clientName: client.name,
+      activityType,
+      activityLabel,
+      scheduledTime,
+      status: existingLog?.status ?? "pending",
+      logId: existingLog?.id ?? null,
+      assignedWorkerId,
+      assignedWorkerName: assignedWorkerId ? (workerMap.get(assignedWorkerId) ?? null) : null,
+    });
+  }
+
   for (const client of clients) {
+    // Medication → nurse (fallback to worker)
+    const medAssignee = client.assignedNurseId ?? client.assignedWorkerId ?? null;
     const medSchedule = MEDICATION_SCHEDULES[client.medicationOption] ?? MEDICATION_SCHEDULES.option1;
-
     for (const med of medSchedule) {
-      const existingLog = todayLogs.find(
-        l => l.clientId === client.id && l.activityType === "medication" && l.activityLabel === med.label
-      );
-      entries.push({
-        clientId: client.id,
-        clientName: client.name,
-        activityType: "medication",
-        activityLabel: med.label,
-        scheduledTime: med.time,
-        status: existingLog?.status ?? "pending",
-        logId: existingLog?.id ?? null,
-      });
+      pushEntry(client, "medication", med.label, med.time, medAssignee);
     }
 
+    // ADL → worker (fallback to nurse)
+    const adlAssignee = client.assignedWorkerId ?? client.assignedNurseId ?? null;
     for (const adl of ADL_SCHEDULE) {
-      const existingLog = todayLogs.find(
-        l => l.clientId === client.id && l.activityType === "adl" && l.activityLabel === adl.label
-      );
-      entries.push({
-        clientId: client.id,
-        clientName: client.name,
-        activityType: "adl",
-        activityLabel: adl.label,
-        scheduledTime: adl.time,
-        status: existingLog?.status ?? "pending",
-        logId: existingLog?.id ?? null,
-      });
+      pushEntry(client, "adl", adl.label, adl.time, adlAssignee);
     }
 
+    // A2PI → worker (fallback to nurse)
     for (const hour of A2PI_HOURS) {
       const timeStr = `${String(hour).padStart(2, "0")}:00`;
       const label = `A2PI Pemeriksaan ${timeStr}`;
-      const existingLog = todayLogs.find(
-        l => l.clientId === client.id && l.activityType === "a2pi" && l.activityLabel === label
-      );
-      entries.push({
-        clientId: client.id,
-        clientName: client.name,
-        activityType: "a2pi",
-        activityLabel: label,
-        scheduledTime: timeStr,
-        status: existingLog?.status ?? "pending",
-        logId: existingLog?.id ?? null,
-      });
+      pushEntry(client, "a2pi", label, timeStr, adlAssignee);
+    }
+
+    // Custom tasks
+    const myTasks = customTasks.filter(t => t.clientId === client.id);
+    for (const t of myTasks) {
+      const fallback = t.taskType === "medication"
+        ? (client.assignedNurseId ?? client.assignedWorkerId ?? null)
+        : (client.assignedWorkerId ?? client.assignedNurseId ?? null);
+      const assignee = t.assignedWorkerId ?? fallback;
+      pushEntry(client, "custom", t.label, t.scheduledTime, assignee);
     }
   }
 

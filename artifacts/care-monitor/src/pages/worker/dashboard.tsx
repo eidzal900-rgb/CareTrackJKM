@@ -5,9 +5,17 @@ import AppShell from "@/components/layout/AppShell";
 import {
   useGetWorkerClients,
   useGetTodaySchedule,
+  useGetReports,
+  useCreateReport,
   getGetWorkerClientsQueryKey,
+  getGetReportsQueryKey,
 } from "@workspace/api-client-react";
-import { Users, ChevronRight, Clock, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Users, ChevronRight, Clock, MessageSquareWarning, Plus,
+  AlertTriangle, MessageSquare,
+} from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -27,6 +35,7 @@ function TypeBadge({ type }: { type: string }) {
     adl: { label: "ADL", cls: "bg-blue-100 text-blue-700" },
     medication: { label: "Ubatan", cls: "bg-purple-100 text-purple-700" },
     a2pi: { label: "A2PI", cls: "bg-orange-100 text-orange-700" },
+    custom: { label: "Tambahan", cls: "bg-teal-100 text-teal-700" },
   };
   const s = map[type] ?? { label: type, cls: "bg-muted text-muted-foreground" };
   return <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>;
@@ -38,6 +47,15 @@ export default function WorkerDashboard() {
   const auth = getAuth();
   const [, navigate] = useLocation();
   const [popup, setPopup] = useState<PopupType>(null);
+  const [reportModal, setReportModal] = useState(false);
+  const [reportForm, setReportForm] = useState({
+    type: "report",
+    title: "",
+    description: "",
+    clientId: "",
+  });
+  const qc = useQueryClient();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!auth) navigate("/login");
@@ -49,9 +67,18 @@ export default function WorkerDashboard() {
     query: { enabled: !!workerId, queryKey: getGetWorkerClientsQueryKey(workerId) }
   });
   const { data: schedule = [] } = useGetTodaySchedule();
+  const { data: myReports = [] } = useGetReports(
+    { workerId },
+    { query: { enabled: !!workerId, queryKey: getGetReportsQueryKey({ workerId }) } }
+  );
+  const createReport = useCreateReport();
 
+  // Only show schedule entries assigned to this worker (or to clients they manage if no specific assignment)
   const mySchedule = schedule.filter(s =>
-    clients.some(c => c.id === s.clientId) && s.status === "pending"
+    s.status === "pending" && (
+      s.assignedWorkerId === workerId ||
+      (s.assignedWorkerId == null && clients.some(c => c.id === s.clientId))
+    )
   );
 
   const now = new Date();
@@ -77,32 +104,47 @@ export default function WorkerDashboard() {
     },
   ];
 
+  const handleSubmitReport = () => {
+    if (!reportForm.title.trim() || !reportForm.description.trim()) {
+      toast({ title: "Tajuk dan keterangan diperlukan", variant: "destructive" });
+      return;
+    }
+    createReport.mutate({
+      data: {
+        workerId,
+        clientId: reportForm.clientId ? parseInt(reportForm.clientId) : null,
+        type: reportForm.type,
+        title: reportForm.title,
+        description: reportForm.description,
+      }
+    }, {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getGetReportsQueryKey({ workerId }) });
+        setReportModal(false);
+        setReportForm({ type: "report", title: "", description: "", clientId: "" });
+        toast({ title: "Laporan dihantar kepada admin" });
+      },
+      onError: () => toast({ title: "Gagal hantar laporan", variant: "destructive" }),
+    });
+  };
+
   function renderPopupContent() {
     switch (popup) {
       case "clients":
         return (
           <>
-            <DialogHeader>
-              <DialogTitle>Klien Saya ({clients.length})</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Klien Saya ({clients.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
-              {clients.length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 text-center">Tiada klien ditugaskan</p>
-              )}
+              {clients.length === 0 && <p className="text-sm text-muted-foreground py-4 text-center">Tiada klien ditugaskan</p>}
               {clients.map(c => (
                 <Link key={c.id} href={`/worker/clients/${c.id}`}>
-                  <a
-                    className="flex items-center gap-3 py-3 px-1 hover:bg-muted/30 rounded-lg transition-colors"
-                    onClick={() => setPopup(null)}
-                  >
+                  <a className="flex items-center gap-3 py-3 px-1 hover:bg-muted/30 rounded-lg" onClick={() => setPopup(null)}>
                     <div className="w-9 h-9 bg-accent/15 rounded-full flex items-center justify-center shrink-0">
                       <span className="text-accent font-semibold text-sm">{c.name[0]}</span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">{c.name}</p>
-                      {c.roomNumber && (
-                        <p className="text-xs text-muted-foreground">Bilik {c.roomNumber}</p>
-                      )}
+                      <p className="text-sm font-medium">{c.name}</p>
+                      {c.roomNumber && <p className="text-xs text-muted-foreground">Bilik {c.roomNumber}</p>}
                     </div>
                     <ChevronRight size={15} className="text-muted-foreground shrink-0" />
                   </a>
@@ -111,33 +153,24 @@ export default function WorkerDashboard() {
             </div>
           </>
         );
-
       case "tasks":
         return (
           <>
-            <DialogHeader>
-              <DialogTitle>Semua Tugasan Belum Selesai ({mySchedule.length})</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Semua Tugasan Belum Selesai ({mySchedule.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
-              {mySchedule.length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 text-center">Semua tugasan selesai</p>
-              )}
+              {mySchedule.length === 0 && <p className="text-sm text-muted-foreground py-4 text-center">Semua tugasan selesai</p>}
               {mySchedule.map((entry, i) => {
                 const isOverdue = entry.scheduledTime < currentTime;
                 return (
                   <div key={i} className="flex items-center gap-3 py-3 px-1">
-                    <span className={`text-xs font-mono w-12 shrink-0 ${isOverdue ? "text-destructive font-semibold" : "text-muted-foreground"}`}>
-                      {entry.scheduledTime}
-                    </span>
+                    <span className={`text-xs font-mono w-12 shrink-0 ${isOverdue ? "text-destructive font-semibold" : "text-muted-foreground"}`}>{entry.scheduledTime}</span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">{entry.activityLabel}</p>
+                      <p className="text-sm font-medium">{entry.activityLabel}</p>
                       <p className="text-xs text-muted-foreground">{entry.clientName}</p>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <TypeBadge type={entry.activityType} />
-                      {isOverdue && (
-                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-red-100 text-red-700">Lambat</span>
-                      )}
+                      {isOverdue && <span className="text-xs px-1.5 py-0.5 rounded-full bg-red-100 text-red-700">Lambat</span>}
                     </div>
                   </div>
                 );
@@ -145,7 +178,6 @@ export default function WorkerDashboard() {
             </div>
           </>
         );
-
       default:
         return null;
     }
@@ -155,9 +187,7 @@ export default function WorkerDashboard() {
     <AppShell>
       <div className="p-6 max-w-4xl mx-auto">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground">
-            Selamat datang, {auth?.workerName ?? "Pekerja"}
-          </h1>
+          <h1 className="text-2xl font-bold text-foreground">Selamat datang, {auth?.workerName ?? "Pekerja"}</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
             {new Date().toLocaleDateString("ms-MY", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
           </p>
@@ -168,21 +198,74 @@ export default function WorkerDashboard() {
             <button
               key={s.key}
               onClick={() => setPopup(s.key)}
-              className="bg-card border border-card-border rounded-xl p-5 shadow-sm text-left hover:shadow-md hover:border-primary/30 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer group"
+              className="bg-card border border-card-border rounded-xl p-5 shadow-sm text-left hover:shadow-md hover:border-primary/30 hover:-translate-y-0.5 transition-all group"
             >
               <div className="flex items-center gap-3 mb-2">
-                <div className={`w-10 h-10 ${s.color} rounded-lg flex items-center justify-center`}>
-                  {s.icon}
-                </div>
+                <div className={`w-10 h-10 ${s.color} rounded-lg flex items-center justify-center`}>{s.icon}</div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">{s.label}</p>
+                  <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground">{s.label}</p>
                   <p className="text-xs text-muted-foreground">{s.sublabel}</p>
                 </div>
               </div>
               <p className="text-3xl font-bold text-foreground">{s.value}</p>
-              <p className="text-xs text-primary/60 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Klik untuk lihat →</p>
+              <p className="text-xs text-primary/60 mt-1 opacity-0 group-hover:opacity-100">Klik untuk lihat →</p>
             </button>
           ))}
+        </div>
+
+        {/* Reports section */}
+        <div className="bg-card border border-card-border rounded-xl shadow-sm mb-6">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <MessageSquareWarning size={18} className="text-orange-600" />
+              <h2 className="font-semibold text-foreground">Laporan & Aduan Saya</h2>
+            </div>
+            <button
+              onClick={() => setReportModal(true)}
+              className="flex items-center gap-1.5 bg-orange-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-orange-700 shadow-sm"
+            >
+              <Plus size={14} />
+              Buat Laporan
+            </button>
+          </div>
+          {myReports.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground text-sm">
+              <MessageSquareWarning size={32} className="mx-auto mb-2 opacity-30" />
+              <p>Anda belum membuat sebarang laporan</p>
+              <p className="text-xs mt-1">Klik "Buat Laporan" untuk laporkan masalah atau aduan kepada admin</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border max-h-72 overflow-y-auto">
+              {myReports.slice(0, 6).map(r => (
+                <div key={r.id} className="px-5 py-3">
+                  <div className="flex items-start gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${r.type === "complaint" ? "bg-red-100" : "bg-blue-100"}`}>
+                      {r.type === "complaint"
+                        ? <AlertTriangle size={14} className="text-red-700" />
+                        : <MessageSquare size={14} className="text-blue-700" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-medium text-foreground">{r.title}</p>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${r.status === "open" ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-800"}`}>
+                          {r.status === "open" ? "Terbuka" : "Selesai"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {new Date(r.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                      {r.adminResponse && (
+                        <div className="mt-1.5 p-2 bg-muted/50 rounded-lg">
+                          <p className="text-xs font-medium">Respon Admin:</p>
+                          <p className="text-xs whitespace-pre-wrap">{r.adminResponse}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -206,10 +289,7 @@ export default function WorkerDashboard() {
                   </div>
                 ))}
                 {mySchedule.length > 5 && (
-                  <button
-                    onClick={() => setPopup("tasks")}
-                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 transition-colors text-center"
-                  >
+                  <button onClick={() => setPopup("tasks")} className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 text-center">
                     +{mySchedule.length - 5} tugasan lagi — lihat semua
                   </button>
                 )}
@@ -235,7 +315,7 @@ export default function WorkerDashboard() {
               <div className="divide-y divide-border">
                 {clients.map(c => (
                   <Link key={c.id} href={`/worker/clients/${c.id}`}>
-                    <a className="flex items-center gap-3 px-5 py-3 hover:bg-muted/30 transition-colors">
+                    <a className="flex items-center gap-3 px-5 py-3 hover:bg-muted/30">
                       <div className="w-9 h-9 bg-accent/15 rounded-full flex items-center justify-center shrink-0">
                         <span className="text-accent font-semibold text-sm">{c.name[0]}</span>
                       </div>
@@ -254,8 +334,76 @@ export default function WorkerDashboard() {
       </div>
 
       <Dialog open={popup !== null} onOpenChange={(open) => !open && setPopup(null)}>
+        <DialogContent className="max-w-md">{renderPopupContent()}</DialogContent>
+      </Dialog>
+
+      <Dialog open={reportModal} onOpenChange={setReportModal}>
         <DialogContent className="max-w-md">
-          {renderPopupContent()}
+          <DialogHeader><DialogTitle>Buat Laporan / Aduan</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1.5">Jenis</label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { value: "report", label: "Laporan", icon: <MessageSquare size={14} />, color: "blue" },
+                  { value: "complaint", label: "Aduan", icon: <AlertTriangle size={14} />, color: "red" },
+                ].map(t => (
+                  <button
+                    key={t.value}
+                    onClick={() => setReportForm(f => ({ ...f, type: t.value }))}
+                    className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium border transition-colors ${
+                      reportForm.type === t.value
+                        ? t.color === "red" ? "border-red-400 bg-red-50 text-red-700" : "border-blue-400 bg-blue-50 text-blue-700"
+                        : "border-border hover:bg-muted/30"
+                    }`}
+                  >
+                    {t.icon}
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1.5">Tajuk *</label>
+              <input
+                value={reportForm.title}
+                onChange={e => setReportForm(f => ({ ...f, title: e.target.value }))}
+                placeholder="Contoh: Ubatan kehabisan stok"
+                className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1.5">Berkaitan Klien (pilihan)</label>
+              <select
+                value={reportForm.clientId}
+                onChange={e => setReportForm(f => ({ ...f, clientId: e.target.value }))}
+                className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">— Tiada klien spesifik —</option>
+                {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1.5">Keterangan *</label>
+              <textarea
+                value={reportForm.description}
+                onChange={e => setReportForm(f => ({ ...f, description: e.target.value }))}
+                placeholder="Terangkan masalah atau laporan secara terperinci..."
+                rows={4}
+                className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+              />
+            </div>
+          </div>
+          <div className="flex gap-3 mt-2">
+            <button onClick={() => setReportModal(false)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+            <button
+              onClick={handleSubmitReport}
+              disabled={createReport.isPending}
+              className="flex-1 bg-orange-600 text-white rounded-lg py-2.5 text-sm font-medium hover:bg-orange-700 disabled:opacity-50"
+            >
+              Hantar
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
     </AppShell>

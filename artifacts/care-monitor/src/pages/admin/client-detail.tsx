@@ -8,19 +8,33 @@ import {
   useGetClientSchedule,
   useUpdateClientSchedule,
   useGetWorkers,
-  useUpdateClient,
+  useGetCustomTasks,
+  useCreateCustomTask,
+  useUpdateCustomTask,
+  useDeleteCustomTask,
   getGetClientQueryKey,
   getGetClientLogsQueryKey,
   getGetClientScheduleQueryKey,
+  getGetCustomTasksQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, User, ClipboardList, Calendar, Save } from "lucide-react";
+import {
+  ArrowLeft, User, ClipboardList, Calendar, Save, ListChecks,
+  Plus, Pencil, Trash2, Stethoscope,
+} from "lucide-react";
 
 const medOptions = [
   { value: "option1", label: "Pilihan 1 — 8:00 pagi sahaja" },
   { value: "option2", label: "Pilihan 2 — 8:00 pagi & 8:00 malam" },
   { value: "option3", label: "Pilihan 3 — 7:00 pagi, 3:00 ptg, 11:00 malam" },
+];
+
+const taskTypes = [
+  { value: "custom", label: "Lain-lain" },
+  { value: "adl", label: "ADL" },
+  { value: "medication", label: "Ubatan" },
+  { value: "therapy", label: "Terapi" },
 ];
 
 function StatusBadge({ status }: { status: string }) {
@@ -38,10 +52,21 @@ function TypeBadge({ type }: { type: string }) {
     adl: { label: "ADL", cls: "bg-blue-100 text-blue-700" },
     medication: { label: "Ubatan", cls: "bg-purple-100 text-purple-700" },
     a2pi: { label: "A2PI", cls: "bg-orange-100 text-orange-700" },
+    custom: { label: "Tambahan", cls: "bg-teal-100 text-teal-700" },
+    therapy: { label: "Terapi", cls: "bg-pink-100 text-pink-700" },
   };
   const s = map[type] ?? { label: type, cls: "bg-muted text-muted-foreground" };
   return <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>;
 }
+
+interface TaskForm {
+  label: string;
+  scheduledTime: string;
+  taskType: string;
+  assignedWorkerId: string;
+}
+
+const emptyTaskForm: TaskForm = { label: "", scheduledTime: "08:00", taskType: "custom", assignedWorkerId: "" };
 
 export default function AdminClientDetail() {
   const auth = getAuth();
@@ -61,18 +86,27 @@ export default function AdminClientDetail() {
   const { data: logs = [] } = useGetClientLogs(id, {}, { query: { enabled: !!id, queryKey: getGetClientLogsQueryKey(id, {}) } });
   const { data: schedule } = useGetClientSchedule(id, { query: { enabled: !!id, queryKey: getGetClientScheduleQueryKey(id) } });
   const { data: workers = [] } = useGetWorkers();
+  const { data: customTasks = [] } = useGetCustomTasks(id, { query: { enabled: !!id, queryKey: getGetCustomTasksQueryKey(id) } });
   const updateSchedule = useUpdateClientSchedule();
-  const updateClient = useUpdateClient();
+  const createTask = useCreateCustomTask();
+  const updateTask = useUpdateCustomTask();
+  const deleteTask = useDeleteCustomTask();
 
   const [scheduleForm, setScheduleForm] = useState({ medicationOption: "option1" });
   const [savingSchedule, setSavingSchedule] = useState(false);
-  const [activeTab, setActiveTab] = useState<"info" | "schedule" | "logs">("info");
+  const [activeTab, setActiveTab] = useState<"info" | "schedule" | "tasks" | "logs">("info");
+  const [taskModal, setTaskModal] = useState(false);
+  const [editTaskId, setEditTaskId] = useState<number | null>(null);
+  const [taskForm, setTaskForm] = useState<TaskForm>(emptyTaskForm);
+  const [deleteTaskId, setDeleteTaskId] = useState<number | null>(null);
 
   useEffect(() => {
     if (schedule) setScheduleForm({ medicationOption: schedule.medicationOption });
   }, [schedule]);
 
-  const handleSaveSchedule = async () => {
+  const activeWorkers = workers.filter(w => w.isActive);
+
+  const handleSaveSchedule = () => {
     setSavingSchedule(true);
     updateSchedule.mutate(
       { id, data: { medicationOption: scheduleForm.medicationOption } },
@@ -89,6 +123,63 @@ export default function AdminClientDetail() {
         },
       }
     );
+  };
+
+  const openCreateTask = () => {
+    setEditTaskId(null);
+    setTaskForm(emptyTaskForm);
+    setTaskModal(true);
+  };
+
+  const openEditTask = (t: typeof customTasks[0]) => {
+    setEditTaskId(t.id);
+    setTaskForm({
+      label: t.label,
+      scheduledTime: t.scheduledTime,
+      taskType: t.taskType,
+      assignedWorkerId: t.assignedWorkerId ? String(t.assignedWorkerId) : "",
+    });
+    setTaskModal(true);
+  };
+
+  const handleSaveTask = () => {
+    if (!taskForm.label.trim()) {
+      toast({ title: "Nama tugasan diperlukan", variant: "destructive" });
+      return;
+    }
+    const data = {
+      label: taskForm.label,
+      scheduledTime: taskForm.scheduledTime,
+      taskType: taskForm.taskType,
+      assignedWorkerId: taskForm.assignedWorkerId ? parseInt(taskForm.assignedWorkerId) : null,
+    };
+    const onDone = () => {
+      qc.invalidateQueries({ queryKey: getGetCustomTasksQueryKey(id) });
+      setTaskModal(false);
+      toast({ title: editTaskId ? "Tugasan dikemaskini" : "Tugasan ditambah" });
+    };
+    if (editTaskId != null) {
+      updateTask.mutate({ taskId: editTaskId, data }, {
+        onSuccess: onDone,
+        onError: () => toast({ title: "Gagal kemaskini tugasan", variant: "destructive" }),
+      });
+    } else {
+      createTask.mutate({ id, data }, {
+        onSuccess: onDone,
+        onError: () => toast({ title: "Gagal tambah tugasan", variant: "destructive" }),
+      });
+    }
+  };
+
+  const handleDeleteTask = (taskId: number) => {
+    deleteTask.mutate({ taskId }, {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getGetCustomTasksQueryKey(id) });
+        setDeleteTaskId(null);
+        toast({ title: "Tugasan dipadam" });
+      },
+      onError: () => toast({ title: "Gagal padam tugasan", variant: "destructive" }),
+    });
   };
 
   if (isLoading) {
@@ -109,8 +200,6 @@ export default function AdminClientDetail() {
       </AppShell>
     );
   }
-
-  const workerName = workers.find(w => w.id === client.assignedWorkerId)?.name;
 
   return (
     <AppShell>
@@ -139,16 +228,17 @@ export default function AdminClientDetail() {
           </div>
         </div>
 
-        <div className="flex gap-1 border-b border-border mb-6">
+        <div className="flex gap-1 border-b border-border mb-6 overflow-x-auto">
           {[
             { id: "info", label: "Maklumat", icon: <User size={15} /> },
-            { id: "schedule", label: "Jadual", icon: <Calendar size={15} /> },
+            { id: "schedule", label: "Jadual Asas", icon: <Calendar size={15} /> },
+            { id: "tasks", label: `Tugasan Tambahan (${customTasks.length})`, icon: <ListChecks size={15} /> },
             { id: "logs", label: "Log Penjagaan", icon: <ClipboardList size={15} /> },
           ].map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
                 activeTab === tab.id
                   ? "border-primary text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -169,11 +259,15 @@ export default function AdminClientDetail() {
                 { label: "Jantina", value: client.gender ? (client.gender === "lelaki" ? "Lelaki" : "Perempuan") : null },
                 { label: "Nombor Bilik", value: client.roomNumber },
                 { label: "Diagnosis", value: client.diagnosis },
-                { label: "Pekerja Bertanggungjawab", value: workerName ?? client.assignedWorkerName },
+                { label: "Pekerja Penjagaan", value: client.assignedWorkerName },
+                { label: "Jururawat (Ubatan)", value: client.assignedNurseName, icon: <Stethoscope size={13} className="text-purple-600" /> },
                 { label: "Jadual Ubatan", value: medOptions.find(m => m.value === client.medicationOption)?.label },
               ].map(item => (
                 <div key={item.label}>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{item.label}</p>
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1 flex items-center gap-1">
+                    {item.icon}
+                    {item.label}
+                  </p>
                   <p className="text-sm text-foreground">{item.value ?? "—"}</p>
                 </div>
               ))}
@@ -240,6 +334,55 @@ export default function AdminClientDetail() {
           </div>
         )}
 
+        {activeTab === "tasks" && (
+          <div className="bg-card border border-card-border rounded-xl shadow-sm">
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+              <div>
+                <h3 className="font-semibold text-foreground">Tugasan Tambahan</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Tugasan khas untuk klien ini, di luar jadual asas</p>
+              </div>
+              <button
+                onClick={openCreateTask}
+                className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"
+              >
+                <Plus size={15} />
+                Tambah
+              </button>
+            </div>
+            {customTasks.length === 0 ? (
+              <div className="p-12 text-center text-muted-foreground">
+                <ListChecks size={36} className="mx-auto mb-3 opacity-30" />
+                <p className="font-medium">Tiada tugasan tambahan</p>
+                <p className="text-sm mt-1">Tambah tugasan khas seperti terapi, suntikan, dll.</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {customTasks.map(t => (
+                  <div key={t.id} className="px-5 py-3 flex items-center gap-3">
+                    <span className="text-xs font-mono text-muted-foreground w-12 shrink-0">{t.scheduledTime}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-medium text-foreground">{t.label}</p>
+                        <TypeBadge type={t.taskType} />
+                        {!t.isActive && <span className="text-xs text-muted-foreground">(tidak aktif)</span>}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {t.assignedWorkerName ? `Ditugaskan: ${t.assignedWorkerName}` : "Auto: pekerja klien"}
+                      </p>
+                    </div>
+                    <button onClick={() => openEditTask(t)} className="p-2 rounded-lg hover:bg-muted transition-colors">
+                      <Pencil size={14} className="text-muted-foreground" />
+                    </button>
+                    <button onClick={() => setDeleteTaskId(t.id)} className="p-2 rounded-lg hover:bg-red-50 transition-colors">
+                      <Trash2 size={14} className="text-destructive" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {activeTab === "logs" && (
           <div className="bg-card border border-card-border rounded-xl shadow-sm overflow-hidden">
             {logs.length === 0 ? (
@@ -266,6 +409,88 @@ export default function AdminClientDetail() {
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {taskModal && (
+          <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+            <div className="bg-card rounded-2xl shadow-xl border border-card-border w-full max-w-md p-6">
+              <h2 className="text-lg font-semibold mb-5">{editTaskId ? "Kemaskini Tugasan" : "Tambah Tugasan"}</h2>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1.5">Nama Tugasan *</label>
+                  <input
+                    value={taskForm.label}
+                    onChange={e => setTaskForm(f => ({ ...f, label: e.target.value }))}
+                    placeholder="Contoh: Suntikan Insulin"
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">Masa</label>
+                    <input
+                      type="time"
+                      value={taskForm.scheduledTime}
+                      onChange={e => setTaskForm(f => ({ ...f, scheduledTime: e.target.value }))}
+                      className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">Kategori</label>
+                    <select
+                      value={taskForm.taskType}
+                      onChange={e => setTaskForm(f => ({ ...f, taskType: e.target.value }))}
+                      className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      {taskTypes.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1.5">Pekerja Bertanggungjawab</label>
+                  <select
+                    value={taskForm.assignedWorkerId}
+                    onChange={e => setTaskForm(f => ({ ...f, assignedWorkerId: e.target.value }))}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="">-- Auto: ikut penugasan klien --</option>
+                    {activeWorkers.map(w => (
+                      <option key={w.id} value={w.id}>
+                        {w.name} ({w.role === "nurse" ? "Jururawat" : "Pekerja"})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Auto: tugasan ubatan → jururawat klien, lain-lain → pekerja klien
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3 mt-6">
+                <button onClick={() => setTaskModal(false)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+                <button
+                  onClick={handleSaveTask}
+                  disabled={createTask.isPending || updateTask.isPending}
+                  className="flex-1 bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {editTaskId ? "Kemaskini" : "Tambah"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {deleteTaskId && (
+          <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+            <div className="bg-card rounded-2xl shadow-xl border border-card-border w-full max-w-sm p-6 text-center">
+              <Trash2 size={36} className="text-destructive mx-auto mb-3" />
+              <h2 className="font-semibold text-lg mb-2">Padam Tugasan?</h2>
+              <p className="text-sm text-muted-foreground mb-6">Tindakan ini tidak boleh diundur.</p>
+              <div className="flex gap-3">
+                <button onClick={() => setDeleteTaskId(null)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+                <button onClick={() => handleDeleteTask(deleteTaskId)} className="flex-1 bg-destructive text-destructive-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-destructive/90">Padam</button>
+              </div>
+            </div>
           </div>
         )}
       </div>

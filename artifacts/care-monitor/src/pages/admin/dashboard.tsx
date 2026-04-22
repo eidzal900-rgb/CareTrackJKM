@@ -8,9 +8,15 @@ import {
   useGetAllLogs,
   useGetClients,
   useGetWorkers,
+  useGetReports,
+  useUpdateReport,
+  getGetReportsQueryKey,
 } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 import {
   Users, UserCheck, ClipboardList, CheckCircle, Clock, XCircle,
+  MessageSquareWarning, AlertTriangle, MessageSquare, Check,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -33,6 +39,7 @@ function TypeBadge({ type }: { type: string }) {
     adl: { label: "ADL", cls: "bg-blue-100 text-blue-700" },
     medication: { label: "Ubatan", cls: "bg-purple-100 text-purple-700" },
     a2pi: { label: "A2PI", cls: "bg-orange-100 text-orange-700" },
+    custom: { label: "Tambahan", cls: "bg-teal-100 text-teal-700" },
   };
   const s = map[type] ?? { label: type, cls: "bg-muted text-muted-foreground" };
   return (
@@ -46,6 +53,10 @@ export default function AdminDashboard() {
   const auth = getAuth();
   const [, navigate] = useLocation();
   const [popup, setPopup] = useState<PopupType>(null);
+  const [respondId, setRespondId] = useState<number | null>(null);
+  const [respondText, setRespondText] = useState("");
+  const qc = useQueryClient();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!auth) navigate("/login");
@@ -58,85 +69,53 @@ export default function AdminDashboard() {
   const { data: recentLogs = [] } = useGetAllLogs({ date: todayStr });
   const { data: allClients = [] } = useGetClients();
   const { data: allWorkers = [] } = useGetWorkers();
+  const { data: reports = [] } = useGetReports({});
+  const updateReport = useUpdateReport();
 
   const pendingSchedule = schedule.filter(s => s.status === "pending");
   const completedLogs = recentLogs.filter(l => l.status === "completed");
   const missedLogs = recentLogs.filter(l => l.status === "missed");
   const activeClients = allClients.filter(c => c.isActive !== false);
   const activeWorkers = allWorkers.filter(w => w.isActive !== false);
+  const openReports = reports.filter(r => r.status === "open");
 
   const stats = [
-    {
-      key: "clients" as PopupType,
-      label: "Jumlah Klien Aktif",
-      value: summary?.activeClients ?? 0,
-      total: summary?.totalClients ?? 0,
-      icon: <Users size={20} className="text-primary" />,
-      color: "bg-primary/10",
-    },
-    {
-      key: "workers" as PopupType,
-      label: "Jumlah Pekerja Aktif",
-      value: summary?.activeWorkers ?? 0,
-      total: summary?.totalWorkers ?? 0,
-      icon: <UserCheck size={20} className="text-accent" />,
-      color: "bg-accent/10",
-    },
-    {
-      key: "logs" as PopupType,
-      label: "Log Hari Ini",
-      value: summary?.logsToday ?? 0,
-      icon: <ClipboardList size={20} className="text-chart-5" />,
-      color: "bg-chart-5/10",
-    },
-    {
-      key: "completed" as PopupType,
-      label: "Selesai Hari Ini",
-      value: summary?.completedToday ?? 0,
-      icon: <CheckCircle size={20} className="text-green-600" />,
-      color: "bg-green-100",
-    },
-    {
-      key: "pending" as PopupType,
-      label: "Belum Dilakukan",
-      value: summary?.pendingToday ?? 0,
-      icon: <Clock size={20} className="text-yellow-600" />,
-      color: "bg-yellow-100",
-    },
-    {
-      key: "missed" as PopupType,
-      label: "Terlepas",
-      value: summary?.missedToday ?? 0,
-      icon: <XCircle size={20} className="text-destructive" />,
-      color: "bg-red-100",
-    },
+    { key: "clients" as PopupType, label: "Jumlah Klien Aktif", value: summary?.activeClients ?? 0, total: summary?.totalClients ?? 0, icon: <Users size={20} className="text-primary" />, color: "bg-primary/10" },
+    { key: "workers" as PopupType, label: "Jumlah Pekerja Aktif", value: summary?.activeWorkers ?? 0, total: summary?.totalWorkers ?? 0, icon: <UserCheck size={20} className="text-accent" />, color: "bg-accent/10" },
+    { key: "logs" as PopupType, label: "Log Hari Ini", value: summary?.logsToday ?? 0, icon: <ClipboardList size={20} className="text-chart-5" />, color: "bg-chart-5/10" },
+    { key: "completed" as PopupType, label: "Selesai Hari Ini", value: summary?.completedToday ?? 0, icon: <CheckCircle size={20} className="text-green-600" />, color: "bg-green-100" },
+    { key: "pending" as PopupType, label: "Belum Dilakukan", value: summary?.pendingToday ?? 0, icon: <Clock size={20} className="text-yellow-600" />, color: "bg-yellow-100" },
+    { key: "missed" as PopupType, label: "Terlepas", value: summary?.missedToday ?? 0, icon: <XCircle size={20} className="text-destructive" />, color: "bg-red-100" },
   ];
+
+  const handleResolve = (id: number, status: "resolved" | "open", response?: string) => {
+    updateReport.mutate({ id, data: { status, adminResponse: response ?? null } }, {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: getGetReportsQueryKey() });
+        setRespondId(null);
+        setRespondText("");
+        toast({ title: status === "resolved" ? "Laporan diselesaikan" : "Laporan dibuka semula" });
+      },
+      onError: () => toast({ title: "Gagal kemaskini", variant: "destructive" }),
+    });
+  };
 
   function renderPopupContent() {
     switch (popup) {
       case "clients":
         return (
           <>
-            <DialogHeader>
-              <DialogTitle>Senarai Klien Aktif ({activeClients.length})</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Senarai Klien Aktif ({activeClients.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
-              {activeClients.length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 text-center">Tiada klien aktif</p>
-              )}
               {activeClients.map(c => (
                 <Link key={c.id} href={`/admin/clients/${c.id}`}>
-                  <a className="flex items-center gap-3 py-3 px-1 hover:bg-muted/30 rounded-lg transition-colors" onClick={() => setPopup(null)}>
+                  <a className="flex items-center gap-3 py-3 px-1 hover:bg-muted/30 rounded-lg" onClick={() => setPopup(null)}>
                     <div className="w-9 h-9 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
                       <span className="text-primary font-semibold text-sm">{c.name[0]}</span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">{c.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {c.roomNumber ? `Bilik ${c.roomNumber}` : ""}
-                        {c.roomNumber && c.diagnosis ? " · " : ""}
-                        {c.diagnosis ?? ""}
-                      </p>
+                      <p className="text-sm font-medium">{c.name}</p>
+                      <p className="text-xs text-muted-foreground">{[c.roomNumber && `Bilik ${c.roomNumber}`, c.diagnosis].filter(Boolean).join(" · ")}</p>
                     </div>
                   </a>
                 </Link>
@@ -144,52 +123,39 @@ export default function AdminDashboard() {
             </div>
           </>
         );
-
       case "workers":
         return (
           <>
-            <DialogHeader>
-              <DialogTitle>Senarai Pekerja Aktif ({activeWorkers.length})</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Senarai Pekerja Aktif ({activeWorkers.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
-              {activeWorkers.length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 text-center">Tiada pekerja aktif</p>
-              )}
               {activeWorkers.map(w => (
                 <div key={w.id} className="flex items-center gap-3 py-3 px-1">
                   <div className="w-9 h-9 bg-accent/15 rounded-full flex items-center justify-center shrink-0">
                     <span className="text-accent font-semibold text-sm">{w.name[0]}</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground">{w.name}</p>
+                    <p className="text-sm font-medium">{w.name}</p>
                     <p className="text-xs text-muted-foreground">{w.email ?? w.phone ?? ""}</p>
                   </div>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">Aktif</span>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${w.role === "nurse" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
+                    {w.role === "nurse" ? "Jururawat" : "Pekerja"}
+                  </span>
                 </div>
               ))}
             </div>
           </>
         );
-
       case "logs":
         return (
           <>
-            <DialogHeader>
-              <DialogTitle>Semua Log Hari Ini ({recentLogs.length})</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Semua Log Hari Ini ({recentLogs.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
-              {recentLogs.length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 text-center">Tiada log hari ini</p>
-              )}
               {recentLogs.map(log => (
                 <div key={log.id} className="flex items-start gap-3 py-3 px-1">
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground">{log.activityLabel}</p>
+                    <p className="text-sm font-medium">{log.activityLabel}</p>
                     <p className="text-xs text-muted-foreground">
-                      {log.clientName}
-                      {log.workerName ? ` — ${log.workerName}` : ""}
-                      {" · "}
-                      {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
+                      {log.clientName}{log.workerName ? ` — ${log.workerName}` : ""} · {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
                     </p>
                   </div>
                   <StatusBadge status={log.status} />
@@ -198,28 +164,17 @@ export default function AdminDashboard() {
             </div>
           </>
         );
-
       case "completed":
         return (
           <>
-            <DialogHeader>
-              <DialogTitle>Aktiviti Selesai Hari Ini ({completedLogs.length})</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Aktiviti Selesai Hari Ini ({completedLogs.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
-              {completedLogs.length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 text-center">Tiada aktiviti selesai</p>
-              )}
               {completedLogs.map(log => (
                 <div key={log.id} className="flex items-start gap-3 py-3 px-1">
                   <CheckCircle size={16} className="text-green-600 mt-0.5 shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground">{log.activityLabel}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {log.clientName}
-                      {log.workerName ? ` — ${log.workerName}` : ""}
-                      {" · "}
-                      {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
-                    </p>
+                    <p className="text-sm font-medium">{log.activityLabel}</p>
+                    <p className="text-xs text-muted-foreground">{log.clientName}{log.workerName ? ` — ${log.workerName}` : ""} · {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}</p>
                     {log.notes && <p className="text-xs text-muted-foreground italic mt-0.5">"{log.notes}"</p>}
                   </div>
                 </div>
@@ -227,23 +182,20 @@ export default function AdminDashboard() {
             </div>
           </>
         );
-
       case "pending":
         return (
           <>
-            <DialogHeader>
-              <DialogTitle>Aktiviti Belum Dilakukan ({pendingSchedule.length})</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Aktiviti Belum Dilakukan ({pendingSchedule.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
-              {pendingSchedule.length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 text-center">Semua aktiviti telah dilakukan</p>
-              )}
               {pendingSchedule.map((entry, i) => (
                 <div key={i} className="flex items-center gap-3 py-3 px-1">
                   <span className="text-xs font-mono text-muted-foreground w-12 shrink-0">{entry.scheduledTime}</span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground">{entry.activityLabel}</p>
-                    <p className="text-xs text-muted-foreground">{entry.clientName}</p>
+                    <p className="text-sm font-medium">{entry.activityLabel}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {entry.clientName}
+                      {entry.assignedWorkerName ? ` · ${entry.assignedWorkerName}` : ""}
+                    </p>
                   </div>
                   <TypeBadge type={entry.activityType} />
                 </div>
@@ -251,28 +203,17 @@ export default function AdminDashboard() {
             </div>
           </>
         );
-
       case "missed":
         return (
           <>
-            <DialogHeader>
-              <DialogTitle>Aktiviti Terlepas ({missedLogs.length})</DialogTitle>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Aktiviti Terlepas ({missedLogs.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
-              {missedLogs.length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 text-center">Tiada aktiviti terlepas</p>
-              )}
               {missedLogs.map(log => (
                 <div key={log.id} className="flex items-start gap-3 py-3 px-1">
                   <XCircle size={16} className="text-destructive mt-0.5 shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground">{log.activityLabel}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {log.clientName}
-                      {log.workerName ? ` — ${log.workerName}` : ""}
-                      {" · "}
-                      {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
-                    </p>
+                    <p className="text-sm font-medium">{log.activityLabel}</p>
+                    <p className="text-xs text-muted-foreground">{log.clientName}{log.workerName ? ` — ${log.workerName}` : ""}</p>
                     {log.notes && <p className="text-xs text-muted-foreground italic mt-0.5">"{log.notes}"</p>}
                   </div>
                 </div>
@@ -280,7 +221,6 @@ export default function AdminDashboard() {
             </div>
           </>
         );
-
       default:
         return null;
     }
@@ -301,19 +241,114 @@ export default function AdminDashboard() {
             <button
               key={s.key}
               onClick={() => setPopup(s.key)}
-              className="bg-card border border-card-border rounded-xl p-4 shadow-sm text-left hover:shadow-md hover:border-primary/30 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer group"
+              className="bg-card border border-card-border rounded-xl p-4 shadow-sm text-left hover:shadow-md hover:border-primary/30 hover:-translate-y-0.5 transition-all group"
             >
               <div className={`w-10 h-10 ${s.color} rounded-lg flex items-center justify-center mb-3`}>
                 {s.icon}
               </div>
               <p className="text-2xl font-bold text-foreground">{s.value}</p>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-tight group-hover:text-foreground transition-colors">{s.label}</p>
-              {s.total !== undefined && (
-                <p className="text-xs text-muted-foreground">daripada {s.total}</p>
-              )}
-              <p className="text-xs text-primary/60 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Klik untuk lihat →</p>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-tight group-hover:text-foreground">{s.label}</p>
+              {s.total !== undefined && (<p className="text-xs text-muted-foreground">daripada {s.total}</p>)}
+              <p className="text-xs text-primary/60 mt-1 opacity-0 group-hover:opacity-100">Klik untuk lihat →</p>
             </button>
           ))}
+        </div>
+
+        {/* Reports section */}
+        <div className="bg-card border border-card-border rounded-xl shadow-sm mb-6">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <MessageSquareWarning size={18} className="text-orange-600" />
+              <h2 className="font-semibold text-foreground">Laporan & Aduan Pekerja</h2>
+              {openReports.length > 0 && (
+                <span className="text-xs px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-medium">
+                  {openReports.length} terbuka
+                </span>
+              )}
+            </div>
+            <span className="text-xs text-muted-foreground">{reports.length} jumlah</span>
+          </div>
+          {reports.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground text-sm">Tiada laporan</div>
+          ) : (
+            <div className="divide-y divide-border max-h-96 overflow-y-auto">
+              {reports.slice(0, 10).map(r => (
+                <div key={r.id} className="px-5 py-4">
+                  <div className="flex items-start gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${r.type === "complaint" ? "bg-red-100" : "bg-blue-100"}`}>
+                      {r.type === "complaint"
+                        ? <AlertTriangle size={15} className="text-red-700" />
+                        : <MessageSquare size={15} className="text-blue-700" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-medium text-foreground">{r.title}</p>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${r.type === "complaint" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}>
+                          {r.type === "complaint" ? "Aduan" : "Laporan"}
+                        </span>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${r.status === "open" ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-800"}`}>
+                          {r.status === "open" ? "Terbuka" : "Selesai"}
+                        </span>
+                      </div>
+                      <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{r.description}</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {r.workerName ?? "Tanpa nama"}
+                        {r.clientName ? ` · ${r.clientName}` : ""}
+                        {" · "}
+                        {new Date(r.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                      {r.adminResponse && (
+                        <div className="mt-2 p-2 bg-muted/50 rounded-lg">
+                          <p className="text-xs font-medium text-foreground">Respon Admin:</p>
+                          <p className="text-xs text-foreground whitespace-pre-wrap">{r.adminResponse}</p>
+                        </div>
+                      )}
+                      {respondId === r.id ? (
+                        <div className="mt-2 space-y-2">
+                          <textarea
+                            value={respondText}
+                            onChange={e => setRespondText(e.target.value)}
+                            placeholder="Tulis respons..."
+                            rows={2}
+                            className="w-full border border-input rounded-lg px-2 py-1.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleResolve(r.id, "resolved", respondText)}
+                              className="flex items-center gap-1 bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-green-700"
+                            >
+                              <Check size={13} />
+                              Selesai & Hantar
+                            </button>
+                            <button
+                              onClick={() => { setRespondId(null); setRespondText(""); }}
+                              className="border border-border rounded-lg px-3 py-1.5 text-xs hover:bg-muted"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </div>
+                      ) : r.status === "open" ? (
+                        <button
+                          onClick={() => { setRespondId(r.id); setRespondText(r.adminResponse ?? ""); }}
+                          className="mt-2 text-xs text-primary hover:underline"
+                        >
+                          Balas & tutup laporan →
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleResolve(r.id, "open")}
+                          className="mt-2 text-xs text-muted-foreground hover:text-primary"
+                        >
+                          Buka semula
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -330,7 +365,10 @@ export default function AdminDashboard() {
                     <span className="text-xs font-mono text-muted-foreground w-12 shrink-0">{entry.scheduledTime}</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{entry.activityLabel}</p>
-                      <p className="text-xs text-muted-foreground">{entry.clientName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {entry.clientName}
+                        {entry.assignedWorkerName ? ` · ${entry.assignedWorkerName}` : ""}
+                      </p>
                     </div>
                     <TypeBadge type={entry.activityType} />
                   </div>
@@ -338,7 +376,7 @@ export default function AdminDashboard() {
                 {pendingSchedule.length > 8 && (
                   <button
                     onClick={() => setPopup("pending")}
-                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 transition-colors text-center"
+                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 text-center"
                   >
                     +{pendingSchedule.length - 8} lagi — lihat semua
                   </button>
@@ -360,10 +398,7 @@ export default function AdminDashboard() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{log.activityLabel}</p>
                       <p className="text-xs text-muted-foreground">
-                        {log.clientName}
-                        {log.workerName ? ` — ${log.workerName}` : ""}
-                        {" "}&mdash;{" "}
-                        {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
+                        {log.clientName}{log.workerName ? ` — ${log.workerName}` : ""} — {new Date(log.loggedAt).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })}
                       </p>
                     </div>
                     <StatusBadge status={log.status} />
@@ -372,7 +407,7 @@ export default function AdminDashboard() {
                 {recentLogs.length > 8 && (
                   <button
                     onClick={() => setPopup("logs")}
-                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 transition-colors text-center"
+                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 text-center"
                   >
                     +{recentLogs.length - 8} lagi — lihat semua
                   </button>
@@ -384,9 +419,7 @@ export default function AdminDashboard() {
       </div>
 
       <Dialog open={popup !== null} onOpenChange={(open) => !open && setPopup(null)}>
-        <DialogContent className="max-w-md">
-          {renderPopupContent()}
-        </DialogContent>
+        <DialogContent className="max-w-md">{renderPopupContent()}</DialogContent>
       </Dialog>
     </AppShell>
   );

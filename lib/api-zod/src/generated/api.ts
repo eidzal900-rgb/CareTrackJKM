@@ -101,6 +101,8 @@ export const GetClientsResponseItem = zod.object({
   roomNumber: zod.string().nullish(),
   assignedWorkerId: zod.number().nullish(),
   assignedWorkerName: zod.string().nullish(),
+  assignedNurseId: zod.number().nullish(),
+  assignedNurseName: zod.string().nullish(),
   medicationOption: zod.string(),
   isActive: zod.boolean(),
   createdAt: zod.string(),
@@ -119,8 +121,10 @@ export const CreateClientBody = zod.object({
   diagnosis: zod.string().nullish(),
   roomNumber: zod.string().nullish(),
   assignedWorkerId: zod.number().nullish(),
+  assignedNurseId: zod.number().nullish(),
   medicationOption: zod.string(),
   notes: zod.string().nullish(),
+  autoAssign: zod.boolean().nullish(),
 });
 
 /**
@@ -140,6 +144,8 @@ export const GetClientResponse = zod.object({
   roomNumber: zod.string().nullish(),
   assignedWorkerId: zod.number().nullish(),
   assignedWorkerName: zod.string().nullish(),
+  assignedNurseId: zod.number().nullish(),
+  assignedNurseName: zod.string().nullish(),
   medicationOption: zod.string(),
   isActive: zod.boolean(),
   createdAt: zod.string(),
@@ -161,6 +167,7 @@ export const UpdateClientBody = zod.object({
   diagnosis: zod.string().nullish(),
   roomNumber: zod.string().nullish(),
   assignedWorkerId: zod.number().nullish(),
+  assignedNurseId: zod.number().nullish(),
   medicationOption: zod.string().nullish(),
   notes: zod.string().nullish(),
   isActive: zod.boolean().nullish(),
@@ -176,6 +183,8 @@ export const UpdateClientResponse = zod.object({
   roomNumber: zod.string().nullish(),
   assignedWorkerId: zod.number().nullish(),
   assignedWorkerName: zod.string().nullish(),
+  assignedNurseId: zod.number().nullish(),
+  assignedNurseName: zod.string().nullish(),
   medicationOption: zod.string(),
   isActive: zod.boolean(),
   createdAt: zod.string(),
@@ -314,6 +323,8 @@ export const GetTodayScheduleResponseItem = zod.object({
   scheduledTime: zod.string(),
   status: zod.string(),
   logId: zod.number().nullish(),
+  assignedWorkerId: zod.number().nullish(),
+  assignedWorkerName: zod.string().nullish(),
 });
 export const GetTodayScheduleResponse = zod.array(GetTodayScheduleResponseItem);
 
@@ -334,9 +345,173 @@ export const GetWorkerClientsResponseItem = zod.object({
   roomNumber: zod.string().nullish(),
   assignedWorkerId: zod.number().nullish(),
   assignedWorkerName: zod.string().nullish(),
+  assignedNurseId: zod.number().nullish(),
+  assignedNurseName: zod.string().nullish(),
   medicationOption: zod.string(),
   isActive: zod.boolean(),
   createdAt: zod.string(),
   notes: zod.string().nullish(),
 });
 export const GetWorkerClientsResponse = zod.array(GetWorkerClientsResponseItem);
+
+/**
+ * @summary Auto-assign a worker and a nurse to a client based on workload
+ */
+export const AutoAssignClientParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AutoAssignClientResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  icNumber: zod.string().nullish(),
+  dateOfBirth: zod.string().nullish(),
+  gender: zod.string().nullish(),
+  diagnosis: zod.string().nullish(),
+  roomNumber: zod.string().nullish(),
+  assignedWorkerId: zod.number().nullish(),
+  assignedWorkerName: zod.string().nullish(),
+  assignedNurseId: zod.number().nullish(),
+  assignedNurseName: zod.string().nullish(),
+  medicationOption: zod.string(),
+  isActive: zod.boolean(),
+  createdAt: zod.string(),
+  notes: zod.string().nullish(),
+});
+
+/**
+ * @summary List custom tasks for a client
+ */
+export const GetCustomTasksParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetCustomTasksResponseItem = zod.object({
+  id: zod.number(),
+  clientId: zod.number(),
+  clientName: zod.string().nullish(),
+  label: zod.string(),
+  scheduledTime: zod.string(),
+  taskType: zod.string(),
+  assignedWorkerId: zod.number().nullish(),
+  assignedWorkerName: zod.string().nullish(),
+  isActive: zod.boolean(),
+  createdAt: zod.string(),
+});
+export const GetCustomTasksResponse = zod.array(GetCustomTasksResponseItem);
+
+/**
+ * @summary Add a custom task for a client
+ */
+export const CreateCustomTaskParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CreateCustomTaskBody = zod.object({
+  label: zod.string(),
+  scheduledTime: zod.string(),
+  taskType: zod.string().nullish(),
+  assignedWorkerId: zod.number().nullish(),
+});
+
+/**
+ * @summary Update a custom task
+ */
+export const UpdateCustomTaskParams = zod.object({
+  taskId: zod.coerce.number(),
+});
+
+export const UpdateCustomTaskBody = zod.object({
+  label: zod.string().nullish(),
+  scheduledTime: zod.string().nullish(),
+  taskType: zod.string().nullish(),
+  assignedWorkerId: zod.number().nullish(),
+  isActive: zod.boolean().nullish(),
+});
+
+export const UpdateCustomTaskResponse = zod.object({
+  id: zod.number(),
+  clientId: zod.number(),
+  clientName: zod.string().nullish(),
+  label: zod.string(),
+  scheduledTime: zod.string(),
+  taskType: zod.string(),
+  assignedWorkerId: zod.number().nullish(),
+  assignedWorkerName: zod.string().nullish(),
+  isActive: zod.boolean(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Delete a custom task
+ */
+export const DeleteCustomTaskParams = zod.object({
+  taskId: zod.coerce.number(),
+});
+
+/**
+ * @summary List all reports
+ */
+export const GetReportsQueryParams = zod.object({
+  workerId: zod.coerce.number().nullish(),
+  status: zod.coerce.string().nullish(),
+});
+
+export const GetReportsResponseItem = zod.object({
+  id: zod.number(),
+  workerId: zod.number().nullish(),
+  workerName: zod.string().nullish(),
+  clientId: zod.number().nullish(),
+  clientName: zod.string().nullish(),
+  type: zod.string(),
+  title: zod.string(),
+  description: zod.string(),
+  status: zod.string(),
+  adminResponse: zod.string().nullish(),
+  createdAt: zod.string(),
+});
+export const GetReportsResponse = zod.array(GetReportsResponseItem);
+
+/**
+ * @summary Submit a new report or complaint
+ */
+export const CreateReportBody = zod.object({
+  workerId: zod.number().nullish(),
+  clientId: zod.number().nullish(),
+  type: zod.string(),
+  title: zod.string(),
+  description: zod.string(),
+});
+
+/**
+ * @summary Update report status or admin response
+ */
+export const UpdateReportParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateReportBody = zod.object({
+  status: zod.string().nullish(),
+  adminResponse: zod.string().nullish(),
+});
+
+export const UpdateReportResponse = zod.object({
+  id: zod.number(),
+  workerId: zod.number().nullish(),
+  workerName: zod.string().nullish(),
+  clientId: zod.number().nullish(),
+  clientName: zod.string().nullish(),
+  type: zod.string(),
+  title: zod.string(),
+  description: zod.string(),
+  status: zod.string(),
+  adminResponse: zod.string().nullish(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Delete a report
+ */
+export const DeleteReportParams = zod.object({
+  id: zod.coerce.number(),
+});

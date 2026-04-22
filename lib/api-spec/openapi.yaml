@@ -20,6 +20,10 @@ tags:
     description: Care activity logs
   - name: dashboard
     description: Dashboard and summary data
+  - name: customTasks
+    description: Admin-defined custom tasks
+  - name: reports
+    description: Worker reports and complaints
 
 paths:
   /healthz:
@@ -385,6 +389,190 @@ paths:
                 items:
                   $ref: "#/components/schemas/Client"
 
+  /clients/{id}/auto-assign:
+    post:
+      operationId: autoAssignClient
+      tags: [clients]
+      summary: Auto-assign a worker and a nurse to a client based on workload
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated client with auto-assigned workers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+
+  # ===================== CUSTOM TASKS =====================
+  /clients/{id}/custom-tasks:
+    get:
+      operationId: getCustomTasks
+      tags: [customTasks]
+      summary: List custom tasks for a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of custom tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomTask"
+    post:
+      operationId: createCustomTask
+      tags: [customTasks]
+      summary: Add a custom task for a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomTaskBody"
+      responses:
+        "201":
+          description: Custom task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomTask"
+
+  /custom-tasks/{taskId}:
+    patch:
+      operationId: updateCustomTask
+      tags: [customTasks]
+      summary: Update a custom task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomTaskBody"
+      responses:
+        "200":
+          description: Updated custom task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomTask"
+    delete:
+      operationId: deleteCustomTask
+      tags: [customTasks]
+      summary: Delete a custom task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ===================== REPORTS =====================
+  /reports:
+    get:
+      operationId: getReports
+      tags: [reports]
+      summary: List all reports
+      parameters:
+        - name: workerId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: List of reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Report"
+    post:
+      operationId: createReport
+      tags: [reports]
+      summary: Submit a new report or complaint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportBody"
+      responses:
+        "201":
+          description: Report created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+
+  /reports/{id}:
+    patch:
+      operationId: updateReport
+      tags: [reports]
+      summary: Update report status or admin response
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReportBody"
+      responses:
+        "200":
+          description: Updated report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+    delete:
+      operationId: deleteReport
+      tags: [reports]
+      summary: Delete a report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -471,6 +659,10 @@ components:
           type: ["integer", "null"]
         assignedWorkerName:
           type: ["string", "null"]
+        assignedNurseId:
+          type: ["integer", "null"]
+        assignedNurseName:
+          type: ["string", "null"]
         medicationOption:
           type: string
         isActive:
@@ -503,10 +695,14 @@ components:
           type: ["string", "null"]
         assignedWorkerId:
           type: ["integer", "null"]
+        assignedNurseId:
+          type: ["integer", "null"]
         medicationOption:
           type: string
         notes:
           type: ["string", "null"]
+        autoAssign:
+          type: ["boolean", "null"]
       required:
         - name
         - medicationOption
@@ -527,6 +723,8 @@ components:
         roomNumber:
           type: ["string", "null"]
         assignedWorkerId:
+          type: ["integer", "null"]
+        assignedNurseId:
           type: ["integer", "null"]
         medicationOption:
           type: ["string", "null"]
@@ -701,6 +899,10 @@ components:
           type: string
         logId:
           type: ["integer", "null"]
+        assignedWorkerId:
+          type: ["integer", "null"]
+        assignedWorkerName:
+          type: ["string", "null"]
       required:
         - clientId
         - clientName
@@ -708,3 +910,123 @@ components:
         - activityLabel
         - scheduledTime
         - status
+
+    CustomTask:
+      type: object
+      properties:
+        id:
+          type: integer
+        clientId:
+          type: integer
+        clientName:
+          type: ["string", "null"]
+        label:
+          type: string
+        scheduledTime:
+          type: string
+        taskType:
+          type: string
+        assignedWorkerId:
+          type: ["integer", "null"]
+        assignedWorkerName:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - clientId
+        - label
+        - scheduledTime
+        - taskType
+        - isActive
+        - createdAt
+
+    CreateCustomTaskBody:
+      type: object
+      properties:
+        label:
+          type: string
+        scheduledTime:
+          type: string
+        taskType:
+          type: ["string", "null"]
+        assignedWorkerId:
+          type: ["integer", "null"]
+      required:
+        - label
+        - scheduledTime
+
+    UpdateCustomTaskBody:
+      type: object
+      properties:
+        label:
+          type: ["string", "null"]
+        scheduledTime:
+          type: ["string", "null"]
+        taskType:
+          type: ["string", "null"]
+        assignedWorkerId:
+          type: ["integer", "null"]
+        isActive:
+          type: ["boolean", "null"]
+
+    Report:
+      type: object
+      properties:
+        id:
+          type: integer
+        workerId:
+          type: ["integer", "null"]
+        workerName:
+          type: ["string", "null"]
+        clientId:
+          type: ["integer", "null"]
+        clientName:
+          type: ["string", "null"]
+        type:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+        adminResponse:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - type
+        - title
+        - description
+        - status
+        - createdAt
+
+    CreateReportBody:
+      type: object
+      properties:
+        workerId:
+          type: ["integer", "null"]
+        clientId:
+          type: ["integer", "null"]
+        type:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+      required:
+        - type
+        - title
+        - description
+
+    UpdateReportBody:
+      type: object
+      properties:
+        status:
+          type: ["string", "null"]
+        adminResponse:
+          type: ["string", "null"]

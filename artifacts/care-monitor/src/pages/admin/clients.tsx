@@ -8,11 +8,12 @@ import {
   useCreateClient,
   useUpdateClient,
   useDeleteClient,
+  useAutoAssignClient,
   getGetClientsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, Users, ChevronRight } from "lucide-react";
+import { Plus, Pencil, Trash2, Users, ChevronRight, Sparkles, Stethoscope } from "lucide-react";
 
 interface ClientForm {
   name: string;
@@ -22,13 +23,16 @@ interface ClientForm {
   diagnosis: string;
   roomNumber: string;
   assignedWorkerId: string;
+  assignedNurseId: string;
   medicationOption: string;
   notes: string;
+  autoAssign: boolean;
 }
 
 const emptyForm: ClientForm = {
   name: "", icNumber: "", dateOfBirth: "", gender: "", diagnosis: "",
-  roomNumber: "", assignedWorkerId: "", medicationOption: "option1", notes: "",
+  roomNumber: "", assignedWorkerId: "", assignedNurseId: "",
+  medicationOption: "option1", notes: "", autoAssign: false,
 };
 
 const medOptions = [
@@ -52,6 +56,7 @@ export default function AdminClients() {
   const createClient = useCreateClient();
   const updateClient = useUpdateClient();
   const deleteClient = useDeleteClient();
+  const autoAssign = useAutoAssignClient();
 
   const [showModal, setShowModal] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
@@ -59,6 +64,8 @@ export default function AdminClients() {
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
 
   const activeWorkers = workers.filter(w => w.isActive);
+  const generalWorkers = activeWorkers.filter(w => w.role !== "nurse");
+  const nurses = activeWorkers.filter(w => w.role === "nurse");
 
   const openCreate = () => {
     setEditId(null);
@@ -76,8 +83,10 @@ export default function AdminClients() {
       diagnosis: c.diagnosis ?? "",
       roomNumber: c.roomNumber ?? "",
       assignedWorkerId: c.assignedWorkerId ? String(c.assignedWorkerId) : "",
+      assignedNurseId: c.assignedNurseId ? String(c.assignedNurseId) : "",
       medicationOption: c.medicationOption,
       notes: c.notes ?? "",
+      autoAssign: false,
     });
     setShowModal(true);
   };
@@ -97,6 +106,7 @@ export default function AdminClients() {
       diagnosis: form.diagnosis || null,
       roomNumber: form.roomNumber || null,
       assignedWorkerId: form.assignedWorkerId ? parseInt(form.assignedWorkerId) : null,
+      assignedNurseId: form.assignedNurseId ? parseInt(form.assignedNurseId) : null,
       medicationOption: form.medicationOption,
       notes: form.notes || null,
     };
@@ -106,11 +116,18 @@ export default function AdminClients() {
         onError: () => toast({ title: "Gagal kemaskini", variant: "destructive" }),
       });
     } else {
-      createClient.mutate({ data }, {
+      createClient.mutate({ data: { ...data, autoAssign: form.autoAssign } }, {
         onSuccess: () => { invalidate(); setShowModal(false); toast({ title: "Klien ditambah" }); },
         onError: () => toast({ title: "Gagal tambah", variant: "destructive" }),
       });
     }
+  };
+
+  const handleAutoAssign = (clientId: number) => {
+    autoAssign.mutate({ id: clientId }, {
+      onSuccess: () => { invalidate(); toast({ title: "Pekerja & jururawat ditugaskan automatik" }); },
+      onError: () => toast({ title: "Gagal auto-tugaskan", variant: "destructive" }),
+    });
   };
 
   const handleDelete = (id: number) => {
@@ -167,17 +184,28 @@ export default function AdminClients() {
                         {c.isActive ? "Aktif" : "Tidak aktif"}
                       </span>
                     </div>
-                    <div className="flex flex-wrap gap-3 mt-1">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
                       {c.diagnosis && (
                         <span className="text-xs text-muted-foreground">{c.diagnosis}</span>
                       )}
                       {c.assignedWorkerName && (
                         <span className="text-xs text-muted-foreground">Pekerja: {c.assignedWorkerName}</span>
                       )}
+                      {c.assignedNurseName && (
+                        <span className="text-xs text-muted-foreground">Jururawat: {c.assignedNurseName}</span>
+                      )}
                       <span className="text-xs text-muted-foreground">Ubat: {med(c.medicationOption)}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleAutoAssign(c.id)}
+                      disabled={autoAssign.isPending}
+                      title="Auto-tugaskan pekerja & jururawat"
+                      className="p-2 rounded-lg hover:bg-primary/10 transition-colors disabled:opacity-50"
+                    >
+                      <Sparkles size={15} className="text-primary" />
+                    </button>
                     <button onClick={() => openEdit(c)} className="p-2 rounded-lg hover:bg-muted transition-colors">
                       <Pencil size={15} className="text-muted-foreground" />
                     </button>
@@ -196,7 +224,6 @@ export default function AdminClients() {
           </div>
         )}
 
-        {/* Modal */}
         {showModal && (
           <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 overflow-auto">
             <div className="bg-card rounded-2xl shadow-xl border border-card-border w-full max-w-md p-6 my-4">
@@ -231,16 +258,60 @@ export default function AdminClients() {
                     <option value="perempuan">Perempuan</option>
                   </select>
                 </div>
+
+                {!editId && (
+                  <label className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${form.autoAssign ? "border-primary bg-primary/5" : "border-border hover:bg-muted/30"}`}>
+                    <input
+                      type="checkbox"
+                      checked={form.autoAssign}
+                      onChange={e => setForm(f => ({ ...f, autoAssign: e.target.checked }))}
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles size={14} className="text-primary" />
+                        <span className="text-sm font-medium">Auto-tugaskan</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Sistem akan pilih pekerja & jururawat berdasarkan beban kerja paling sedikit
+                      </p>
+                    </div>
+                  </label>
+                )}
+
                 <div>
-                  <label className="block text-sm font-medium mb-1.5">Pekerja Bertanggungjawab</label>
+                  <label className="block text-sm font-medium mb-1.5">
+                    Pekerja Penjagaan <span className="text-xs text-muted-foreground">(ADL, A2PI, makan, dll.)</span>
+                  </label>
                   <select
                     value={form.assignedWorkerId}
                     onChange={e => setForm(f => ({ ...f, assignedWorkerId: e.target.value }))}
-                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    disabled={form.autoAssign}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
                   >
                     <option value="">-- Tiada penugasan --</option>
-                    {activeWorkers.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                    {generalWorkers.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1.5 flex items-center gap-1">
+                    <Stethoscope size={13} className="text-purple-600" />
+                    Jururawat <span className="text-xs text-muted-foreground font-normal">(ubatan)</span>
+                  </label>
+                  <select
+                    value={form.assignedNurseId}
+                    onChange={e => setForm(f => ({ ...f, assignedNurseId: e.target.value }))}
+                    disabled={form.autoAssign}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                  >
+                    <option value="">-- Tiada penugasan --</option>
+                    {nurses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                  {nurses.length === 0 && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Tiada jururawat berdaftar. Daftar pekerja dengan peranan "nurse" dalam Pengurusan Pekerja.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Jadual Ubatan (MAR)</label>

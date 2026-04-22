@@ -1,12 +1,11 @@
 import { Router } from "express";
-import { db, workersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
-import { z } from "zod/v4";
+import { db, workersTable, clientsTable } from "@workspace/db";
+import { eq, or } from "drizzle-orm";
 import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
 
 const router = Router();
 
-router.get("/workers", async (req, res) => {
+router.get("/workers", async (_req, res) => {
   const workers = await db.select().from(workersTable).orderBy(workersTable.createdAt);
   res.json(workers.map(w => ({
     ...w,
@@ -58,13 +57,14 @@ router.delete("/workers/:id", async (req, res) => {
 router.get("/workers/:id/clients", async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
-  const { clientsTable } = await import("@workspace/db");
-  const clients = await db.select().from(clientsTable).where(eq(clientsTable.assignedWorkerId, id));
+  const clients = await db.select().from(clientsTable)
+    .where(or(eq(clientsTable.assignedWorkerId, id), eq(clientsTable.assignedNurseId, id)));
   const workers = await db.select().from(workersTable);
   const workerMap = new Map(workers.map(w => [w.id, w.name]));
   res.json(clients.map(c => ({
     ...c,
     assignedWorkerName: c.assignedWorkerId ? (workerMap.get(c.assignedWorkerId) ?? null) : null,
+    assignedNurseName: c.assignedNurseId ? (workerMap.get(c.assignedNurseId) ?? null) : null,
     createdAt: c.createdAt.toISOString(),
   })));
 });
