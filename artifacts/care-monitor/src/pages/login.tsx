@@ -103,9 +103,7 @@ export default function LoginPage() {
           </button>
         </div>
 
-        <p className="text-center text-xs text-muted-foreground mt-6">
-          CareTrack &mdash; Sistem Pemantauan Penjagaan Klien
-        </p>
+        <p className="text-center text-xs text-muted-foreground mt-6">CareTrack RSK— Sistem Pemantauan Penjagaan Klien</p>
       </div>
     </div>
   );
