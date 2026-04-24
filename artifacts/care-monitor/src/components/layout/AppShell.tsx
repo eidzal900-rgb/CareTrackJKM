@@ -102,7 +102,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <div className="hidden lg:flex">
         <Sidebar />
       </div>
-
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -112,10 +111,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-border bg-card">
+        <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-border bg-card text-[#1d2530] border-t-[#54b620] border-r-[#54b620] border-b-[#54b620] border-l-[#54b620]">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="p-2 rounded-md hover:bg-muted"
