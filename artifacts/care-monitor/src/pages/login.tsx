@@ -99,7 +99,7 @@ export default function LoginPage() {
           <button
             onClick={handleLogin}
             disabled={!selectedRole || (selectedRole === "worker" && !selectedWorkerId)}
-            className="w-full bg-primary text-primary-foreground rounded-xl py-3 font-semibold text-sm hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+            className="w-full text-primary-foreground rounded-xl py-3 font-semibold text-sm hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm bg-[#54b620]"
           >
             Masuk
           </button>
