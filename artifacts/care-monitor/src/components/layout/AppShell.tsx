@@ -55,7 +55,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const Sidebar = () => (
     <aside className="flex flex-col h-full bg-sidebar border-r border-sidebar-border w-64 min-w-[256px]">
       <div className="flex items-center gap-2 px-5 py-5 border-b border-sidebar-border">
-        <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#54b620]">
           <Heart size={16} className="text-primary-foreground" />
         </div>
         <div>
