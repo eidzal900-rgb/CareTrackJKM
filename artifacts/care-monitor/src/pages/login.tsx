@@ -66,9 +66,7 @@ export default function LoginPage() {
               }`}
             >
               <Stethoscope size={28} className={selectedRole === "worker" ? "text-primary" : "text-muted-foreground"} />
-              <span className={`font-semibold text-sm ${selectedRole === "worker" ? "text-primary" : "text-foreground"}`}>
-                Pekerja
-              </span>
+              <span className={`font-semibold text-sm ${selectedRole === "worker" ? "text-primary" : "text-foreground"}`}>Warga Kerja</span>
               <span className="text-xs text-muted-foreground text-center">Kakitangan penjagaan</span>
             </button>
           </div>
