@@ -10,9 +10,6 @@ const char* pass2 = "1234567890";
 
 const char* serverHost = "b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev";
 const char* controlUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control";
-const char* ringUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control/ring";
-const char* ackUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control/ack";
-const char* resetUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control/reset";
 
 const char* botToken = "MANUAL_ISI_TOKEN_BOT_ANDA";
 const char* chatIDs[] = {"755267525"};
@@ -98,14 +95,14 @@ bool fetchControl(bool& buzzer, bool& ack) {
   return true;
 }
 
-void pushControl(bool buzzer, bool ack, const String& url) {
+bool pushControl(bool buzzer, bool ack) {
   DynamicJsonDocument doc(128);
   doc["buzzer"] = buzzer;
   doc["ack"] = ack;
   String body;
   serializeJson(doc, body);
   String response;
-  httpJson(url, "POST", body, response);
+  return httpJson(controlUrl, "POST", body, response);
 }
 
 void syncFromServer() {
@@ -137,7 +134,7 @@ void handleButton() {
     ackOn = true;
     localManual = false;
     noTone(BUZZER);
-    pushControl(false, true, ackUrl);
+    pushControl(false, true);
     sendTelegramAll("ACK manual ditekan pada peranti");
     return;
   }
@@ -147,10 +144,10 @@ void handleButton() {
   ackOn = false;
 
   if (localManual) {
-    pushControl(true, false, ringUrl);
+    pushControl(true, false);
     sendTelegramAll("Alarm manual diaktifkan pada peranti");
   } else {
-    pushControl(false, false, resetUrl);
+    pushControl(false, false);
     noTone(BUZZER);
   }
 }
