@@ -8,6 +8,10 @@ let deviceState = {
   updatedAt: new Date().toISOString(),
 };
 
+router.get("/", (_req, res) => {
+  res.json({ ok: true });
+});
+
 router.get("/control", (_req, res) => {
   res.json(deviceState);
 });
