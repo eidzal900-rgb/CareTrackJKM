@@ -113,14 +113,19 @@ export default function AdminDashboard() {
     let mounted = true;
     const load = async () => {
       try {
-        const res = await fetch(`${BASE_URL}api/device/control`);
-        if (!res.ok) return;
+        const res = await fetch(`${BASE_URL}api/device/control`, { cache: "no-store" });
+        if (!res.ok) {
+          if (mounted) setDeviceOnline(false);
+          return;
+        }
         const next = await res.json();
         if (mounted) {
           setDeviceState(next);
-          setDeviceOnline(true);
+          setDeviceOnline(typeof next?.updatedAt === "string" && next.updatedAt.length > 0);
         }
-      } catch {}
+      } catch {
+        if (mounted) setDeviceOnline(false);
+      }
     };
     load();
     const timer = setInterval(load, 5000);
