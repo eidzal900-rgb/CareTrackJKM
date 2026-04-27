@@ -29,6 +29,7 @@ import {
 
 type PopupType = "clients" | "workers" | "logs" | "completed" | "pending" | "missed" | null;
 type DeviceState = { buzzer: boolean; ack: boolean; updatedAt: string };
+const BASE_URL = import.meta.env.BASE_URL;
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
@@ -111,7 +112,7 @@ export default function AdminDashboard() {
     let mounted = true;
     const load = async () => {
       try {
-        const res = await fetch("/api/device/control");
+        const res = await fetch(`${BASE_URL}api/device/control`);
         if (!res.ok) return;
         const next = await res.json();
         if (mounted) setDeviceState(next);
