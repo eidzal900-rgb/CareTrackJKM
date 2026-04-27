@@ -61,6 +61,7 @@ export default function AdminDashboard() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [deviceState, setDeviceState] = useState<DeviceState>({ buzzer: false, ack: false, updatedAt: new Date().toISOString() });
+  const [deviceOnline, setDeviceOnline] = useState(false);
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
@@ -115,7 +116,10 @@ export default function AdminDashboard() {
         const res = await fetch(`${BASE_URL}api/device/control`);
         if (!res.ok) return;
         const next = await res.json();
-        if (mounted) setDeviceState(next);
+        if (mounted) {
+          setDeviceState(next);
+          setDeviceOnline(true);
+        }
       } catch {}
     };
     load();
@@ -313,9 +317,9 @@ export default function AdminDashboard() {
             <p className="text-muted-foreground text-sm mt-0.5">{new Date().toLocaleDateString("ms-MY", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium ${deviceState.buzzer ? "bg-red-50 border-red-200 text-red-700" : "bg-green-50 border-green-200 text-green-700"}`}>
+            <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium ${deviceOnline ? (deviceState.buzzer ? "bg-red-50 border-red-200 text-red-700" : "bg-green-50 border-green-200 text-green-700") : "bg-muted border-border text-muted-foreground"}`}>
               <Radio size={14} />
-              {deviceState.buzzer ? "Alarm aktif" : deviceState.ack ? "Ack dihantar" : "Peranti sedia"}
+              {!deviceOnline ? "Peranti luar talian" : deviceState.buzzer ? "Alarm aktif" : deviceState.ack ? "Ack dihantar" : "Peranti sedia"}
             </div>
             <button onClick={() => sendDevice("/control/ring", undefined, "Alarm dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 bg-destructive text-destructive-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-destructive/90 disabled:opacity-50">
               <Siren size={14} />
