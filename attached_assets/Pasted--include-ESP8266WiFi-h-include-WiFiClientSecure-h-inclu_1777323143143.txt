@@ -1,0 +1,237 @@
+#include <ESP8266WiFi.h>
+#include <WiFiClientSecure.h>
+#include <ESP8266HTTPClient.h>
+#include <NTPClient.h>
+#include <WiFiUdp.h>
+#include <ArduinoJson.h>
+
+// ================= 1. KONFIGURASI WIFI =================
+const char* ssid1 = "pkm";
+const char* pass1 = "abcd@12345";
+
+const char* ssid2 = "Galaxy A71 7FE2";
+const char* pass2 = "1234567890";
+
+// ================= 2. KONFIGURASI SERVER (URL APP ANDA) =================
+// URL ini adalah link Development App anda di AI Studio
+const char* serverHost = "ais-dev-3i6vxfpla36723dfs7xisz-729313542200.asia-southeast1.run.app";
+const String apiUrl = "https://ais-dev-3i6vxfpla36723dfs7xisz-729313542200.asia-southeast1.run.app/api/control";
+
+// ================= 3. KONFIGURASI TELEGRAM =================
+const char* botToken = "MANUAL_ISI_TOKEN_BOT_ANDA"; // Sila masukkan token bot anda
+const char* chatIDs[] = {
+  "755267525"
+  // Tambah ID lain di sini
+};
+const int NUM_CHAT = sizeof(chatIDs) / sizeof(chatIDs[0]);
+
+// ================= PIN HARDWARE =================
+#define BUZZER D5
+#define BUTTON D3
+
+// ================= STATE & VARIABLES =================
+enum State { IDLE, MANUAL, ALARM, ACK };
+State state = IDLE;
+bool manualBuzz = false;
+unsigned long lastButton = 0;
+String lastKey = "";
+unsigned long lastCheck = 0;
+const long checkInterval = 2000; // Semak server setiap 2 saat
+
+struct Task {
+  int hour;
+  int minute;
+  String type;
+  String name;
+  bool done;
+};
+
+Task schedule[] = {
+  {0, 0, "adl", "Terlentang (Midnight Position)", false},
+  {4, 0, "adl", "Mengiring Kiri", false},
+  {6, 30, "adl", "Morning Routine", false},
+  {8, 0, "med", "Terlentang & Morning Medication 1", false},
+  {12, 0, "adl", "Mengiring Kanan", false},
+  {12, 0, "med", "Lunch Medication", false},
+  {15, 0, "med", "Medication 2", false},
+  {16, 0, "adl", "Terlentang Afternoon Position", false},
+  {20, 0, "med", "Night Medication", false},
+  {20, 0, "adl", "Mengiring kiri (Comfort Position)", false},
+  {21, 0, "adl", "Sleep", false},
+  {23, 0, "med", "Medication 3", false},
+  {4, 35, "med", "Medication 3", false}
+};
+
+WiFiUDP ntpUDP;
+NTPClient timeClient(ntpUDP, "pool.ntp.org", 28800, 60000);
+WiFiClientSecure client;
+
+// ================= FUNCTIONS =================
+
+void connectWiFi() {
+  if (WiFi.status() == WL_CONNECTED) return;
+  Serial.println("Connecting WiFi...");
+  
+  WiFi.begin(ssid1, pass1);
+  int retry = 0;
+  while (WiFi.status() != WL_CONNECTED && retry < 15) {
+    delay(500); Serial.print("."); retry++;
+  }
+
+  if (WiFi.status() != WL_CONNECTED) {
+    WiFi.begin(ssid2, pass2);
+    retry = 0;
+    while (WiFi.status() != WL_CONNECTED && retry < 15) {
+      delay(500); Serial.print("."); retry++;
+    }
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\nConnected to WiFi!");
+    Serial.print("IP Address: "); Serial.println(WiFi.localIP());
+  }
+}
+
+String urlEncode(String str) {
+  String encoded = "";
+  char buf[4];
+  for (int i = 0; i < str.length(); i++) {
+    char c = str[i];
+    if (isalnum(c)) encoded += c;
+    else {
+      sprintf(buf, "%%%02X", c);
+      encoded += buf;
+    }
+  }
+  return encoded;
+}
+
+void sendTelegramAll(String msg) {
+  if (WiFi.status() != WL_CONNECTED) return;
+  for (int i = 0; i < NUM_CHAT; i++) {
+    client.setInsecure();
+    if (!client.connect("api.telegram.org", 443)) continue;
+    String url = "/bot" + String(botToken) + "/sendMessage?chat_id=" + String(chatIDs[i]) + "&text=" + urlEncode(msg);
+    client.print(String("GET ") + url + " HTTP/1.1\r\n" + "Host: api.telegram.org\r\n" + "Connection: close\r\n\r\n");
+    delay(50);
+  }
+}
+
+// FUNGSI UTAMA: Semak Kawalan dari Web/Firebase
+void checkControl() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  if (millis() - lastCheck < checkInterval) return;
+  lastCheck = millis();
+
+  WiFiClientSecure httpsClient;
+  httpsClient.setInsecure();
+  HTTPClient http;
+
+  if (http.begin(httpsClient, apiUrl)) {
+    int httpCode = http.GET();
+    if (httpCode == 200) {
+      String payload = http.getString();
+      DynamicJsonDocument doc(512);
+      deserializeJson(doc, payload);
+
+      bool buzzer = doc["buzzer"] | false;
+      bool ack = doc["ack"] | false;
+
+      // 1. Matikan Buzzer dari Web
+      if (!buzzer && (state == MANUAL || state == ALARM)) {
+        manualBuzz = false;
+        state = IDLE;
+        noTone(BUZZER);
+        Serial.println("Web: Force Stop Buzzer");
+      }
+
+      // 2. Aktifkan Buzzer dari Web
+      if (buzzer && state == IDLE) {
+        state = MANUAL;
+        manualBuzz = true;
+        Serial.println("Web: Trigger Buzzer");
+      }
+
+      // 3. Terima Acknowledgement (ACK)
+      if (ack && state == ALARM) {
+        state = ACK;
+        manualBuzz = false;
+        noTone(BUZZER);
+        sendTelegramAll("✅ ACK DITERIMA DARI APLIKASI WEB");
+        Serial.println("Web: ACK Received");
+      }
+    }
+    http.end();
+  }
+}
+
+void alarmSound() {
+  tone(BUZZER, 1200);
+  delay(150);
+  noTone(BUZZER);
+  delay(150);
+}
+
+void triggerTask(Task &t) {
+  if (t.done) return;
+  t.done = true;
+  state = ALARM;
+  sendTelegramAll("🚨 ALARM: " + t.name);
+  Serial.println("TASK TRIGGERED: " + t.name);
+}
+
+void handleButton() {
+  if (digitalRead(BUTTON) == LOW && millis() - lastButton > 400) {
+    lastButton = millis();
+    if (state == ALARM) {
+      state = ACK;
+      manualBuzz = false;
+      noTone(BUZZER);
+      sendTelegramAll("✅ ACK MANUAL (BUTTON)");
+      Serial.println("Button: ACK Pressed");
+    } else {
+      manualBuzz = !manualBuzz;
+      state = manualBuzz ? MANUAL : IDLE;
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUZZER, OUTPUT);
+  pinMode(BUTTON, INPUT_PULLUP);
+  connectWiFi();
+  timeClient.begin();
+  timeClient.update();
+}
+
+void loop() {
+  if (WiFi.status() != WL_CONNECTED) connectWiFi();
+  timeClient.update();
+  handleButton();
+  checkControl();
+
+  int h = timeClient.getHours();
+  int m = timeClient.getMinutes();
+  String key = String(h) + ":" + String(m);
+
+  if (key != lastKey) {
+    for (int i = 0; i < 12; i++) {
+      if (!schedule[i].done && schedule[i].hour == h && schedule[i].minute == m) {
+        triggerTask(schedule[i]);
+      }
+    }
+    lastKey = key;
+  }
+
+  if (h == 0 && m == 0) {
+    for (int i = 0; i < 12; i++) schedule[i].done = false;
+  }
+
+  // State Handler
+  switch (state) {
+    case ALARM: alarmSound(); break;
+    case MANUAL: if (manualBuzz) tone(BUZZER, 800); else noTone(BUZZER); break;
+    default: noTone(BUZZER); break;
+  }
+}
