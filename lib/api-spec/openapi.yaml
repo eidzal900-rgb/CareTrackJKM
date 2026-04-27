@@ -24,6 +24,10 @@ tags:
     description: Admin-defined custom tasks
   - name: reports
     description: Worker reports and complaints
+  - name: announcements
+    description: Staff announcements
+  - name: device
+    description: Device control
 
 paths:
   /healthz:
@@ -129,6 +133,7 @@ paths:
       responses:
         "204":
           description: Deleted
+
   /workers/{id}/shift:
     patch:
       operationId: setWorkerShift
@@ -248,365 +253,12 @@ paths:
         "204":
           description: Deleted
 
-  # ===================== SCHEDULES =====================
-  /clients/{id}/schedule:
-    get:
-      operationId: getClientSchedule
-      tags: [schedules]
-      summary: Get schedule for a client
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Client schedule
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ClientSchedule"
-    put:
-      operationId: updateClientSchedule
-      tags: [schedules]
-      summary: Update schedule for a client
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateScheduleBody"
-      responses:
-        "200":
-          description: Updated schedule
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ClientSchedule"
-
-  # ===================== CARE LOGS =====================
-  /clients/{id}/logs:
-    get:
-      operationId: getClientLogs
-      tags: [logs]
-      summary: Get care activity logs for a client
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: date
-          in: query
-          required: false
-          schema:
-            type: ["string", "null"]
-      responses:
-        "200":
-          description: List of care logs
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CareLog"
-    post:
-      operationId: createCareLog
-      tags: [logs]
-      summary: Log a care activity for a client
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateCareLogBody"
-      responses:
-        "201":
-          description: Care log created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CareLog"
-
-  /logs:
-    get:
-      operationId: getAllLogs
-      tags: [logs]
-      summary: Get all care logs (admin view)
-      parameters:
-        - name: date
-          in: query
-          required: false
-          schema:
-            type: ["string", "null"]
-        - name: workerId
-          in: query
-          required: false
-          schema:
-            type: ["integer", "null"]
-      responses:
-        "200":
-          description: List of all care logs
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CareLogWithDetails"
-
-  # ===================== DASHBOARD =====================
-  /dashboard/summary:
-    get:
-      operationId: getDashboardSummary
-      tags: [dashboard]
-      summary: Get summary stats for admin dashboard
-      responses:
-        "200":
-          description: Dashboard summary
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DashboardSummary"
-
-  /dashboard/today-schedule:
-    get:
-      operationId: getTodaySchedule
-      tags: [dashboard]
-      summary: Get all scheduled activities for today across all clients
-      responses:
-        "200":
-          description: Today's schedule entries
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ScheduleEntry"
-
-  /workers/{id}/clients:
-    get:
-      operationId: getWorkerClients
-      tags: [workers]
-      summary: Get clients assigned to a specific worker
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Clients assigned to worker
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Client"
-
-  /clients/{id}/auto-assign:
-    post:
-      operationId: autoAssignClient
-      tags: [clients]
-      summary: Auto-assign a worker and a nurse to a client based on workload
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Updated client with auto-assigned workers
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Client"
-
-  # ===================== CUSTOM TASKS =====================
-  /clients/{id}/custom-tasks:
-    get:
-      operationId: getCustomTasks
-      tags: [customTasks]
-      summary: List custom tasks for a client
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: List of custom tasks
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CustomTask"
-    post:
-      operationId: createCustomTask
-      tags: [customTasks]
-      summary: Add a custom task for a client
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateCustomTaskBody"
-      responses:
-        "201":
-          description: Custom task created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CustomTask"
-
-  /custom-tasks/{taskId}:
-    patch:
-      operationId: updateCustomTask
-      tags: [customTasks]
-      summary: Update a custom task
-      parameters:
-        - name: taskId
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateCustomTaskBody"
-      responses:
-        "200":
-          description: Updated custom task
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CustomTask"
-    delete:
-      operationId: deleteCustomTask
-      tags: [customTasks]
-      summary: Delete a custom task
-      parameters:
-        - name: taskId
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "204":
-          description: Deleted
-
-  # ===================== REPORTS =====================
-  /reports:
-    get:
-      operationId: getReports
-      tags: [reports]
-      summary: List all reports
-      parameters:
-        - name: workerId
-          in: query
-          required: false
-          schema:
-            type: ["integer", "null"]
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: ["string", "null"]
-      responses:
-        "200":
-          description: List of reports
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Report"
-    post:
-      operationId: createReport
-      tags: [reports]
-      summary: Submit a new report or complaint
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateReportBody"
-      responses:
-        "201":
-          description: Report created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Report"
-
-  /reports/{id}:
-    patch:
-      operationId: updateReport
-      tags: [reports]
-      summary: Update report status or admin response
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateReportBody"
-      responses:
-        "200":
-          description: Updated report
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Report"
-    delete:
-      operationId: deleteReport
-      tags: [reports]
-      summary: Delete a report
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "204":
-          description: Deleted
-
   # ===================== ANNOUNCEMENTS =====================
   /announcements:
     get:
       operationId: getAnnouncements
       tags: [announcements]
-      summary: List announcements (optionally filter to those visible to a worker)
+      summary: List announcements
       parameters:
         - name: forWorkerId
           in: query
@@ -654,6 +306,76 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  # ===================== DEVICE =====================
+  /device/control:
+    get:
+      operationId: getDeviceControl
+      tags: [device]
+      summary: Get device control state
+      responses:
+        "200":
+          description: Device state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceControlState"
+    post:
+      operationId: setDeviceControl
+      tags: [device]
+      summary: Update device control state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDeviceControlBody"
+      responses:
+        "200":
+          description: Device state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceControlState"
+
+  /device/control/ring:
+    post:
+      operationId: ringDevice
+      tags: [device]
+      summary: Trigger the alarm buzzer
+      responses:
+        "200":
+          description: Device state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceControlState"
+
+  /device/control/ack:
+    post:
+      operationId: ackDevice
+      tags: [device]
+      summary: Acknowledge the alarm
+      responses:
+        "200":
+          description: Device state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceControlState"
+
+  /device/control/reset:
+    post:
+      operationId: resetDeviceControl
+      tags: [device]
+      summary: Reset the device control state
+      responses:
+        "200":
+          description: Device state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceControlState"
 
 components:
   schemas:
@@ -817,314 +539,6 @@ components:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
-        isActive:
-          type: ["boolean", "null"]
-
-    ClientSchedule:
-      type: object
-      properties:
-        clientId:
-          type: integer
-        a2piEnabled:
-          type: boolean
-        medicationOption:
-          type: string
-        adlEnabled:
-          type: boolean
-        customReminders:
-          type: array
-          items:
-            type: string
-      required:
-        - clientId
-        - a2piEnabled
-        - medicationOption
-        - adlEnabled
-
-    UpdateScheduleBody:
-      type: object
-      properties:
-        a2piEnabled:
-          type: ["boolean", "null"]
-        medicationOption:
-          type: ["string", "null"]
-        adlEnabled:
-          type: ["boolean", "null"]
-        customReminders:
-          type: ["array", "null"]
-          items:
-            type: string
-
-    CareLog:
-      type: object
-      properties:
-        id:
-          type: integer
-        clientId:
-          type: integer
-        workerId:
-          type: ["integer", "null"]
-        activityType:
-          type: string
-        activityLabel:
-          type: string
-        status:
-          type: string
-        notes:
-          type: ["string", "null"]
-        loggedAt:
-          type: string
-        createdAt:
-          type: string
-      required:
-        - id
-        - clientId
-        - activityType
-        - activityLabel
-        - status
-        - loggedAt
-        - createdAt
-
-    CareLogWithDetails:
-      type: object
-      properties:
-        id:
-          type: integer
-        clientId:
-          type: integer
-        clientName:
-          type: string
-        workerId:
-          type: ["integer", "null"]
-        workerName:
-          type: ["string", "null"]
-        activityType:
-          type: string
-        activityLabel:
-          type: string
-        status:
-          type: string
-        notes:
-          type: ["string", "null"]
-        loggedAt:
-          type: string
-        createdAt:
-          type: string
-      required:
-        - id
-        - clientId
-        - clientName
-        - activityType
-        - activityLabel
-        - status
-        - loggedAt
-        - createdAt
-
-    CreateCareLogBody:
-      type: object
-      properties:
-        workerId:
-          type: ["integer", "null"]
-        activityType:
-          type: string
-        activityLabel:
-          type: string
-        status:
-          type: string
-        notes:
-          type: ["string", "null"]
-        loggedAt:
-          type: ["string", "null"]
-      required:
-        - activityType
-        - activityLabel
-        - status
-
-    DashboardSummary:
-      type: object
-      properties:
-        totalClients:
-          type: integer
-        activeClients:
-          type: integer
-        totalWorkers:
-          type: integer
-        activeWorkers:
-          type: integer
-        logsToday:
-          type: integer
-        completedToday:
-          type: integer
-        pendingToday:
-          type: integer
-        missedToday:
-          type: integer
-      required:
-        - totalClients
-        - activeClients
-        - totalWorkers
-        - activeWorkers
-        - logsToday
-        - completedToday
-        - pendingToday
-        - missedToday
-
-    ScheduleEntry:
-      type: object
-      properties:
-        clientId:
-          type: integer
-        clientName:
-          type: string
-        activityType:
-          type: string
-        activityLabel:
-          type: string
-        scheduledTime:
-          type: string
-        status:
-          type: string
-        logId:
-          type: ["integer", "null"]
-        assignedWorkerId:
-          type: ["integer", "null"]
-        assignedWorkerName:
-          type: ["string", "null"]
-      required:
-        - clientId
-        - clientName
-        - activityType
-        - activityLabel
-        - scheduledTime
-        - status
-
-    CustomTask:
-      type: object
-      properties:
-        id:
-          type: integer
-        clientId:
-          type: integer
-        clientName:
-          type: ["string", "null"]
-        label:
-          type: string
-        scheduledTime:
-          type: string
-        taskType:
-          type: string
-        assignedWorkerId:
-          type: ["integer", "null"]
-        assignedWorkerName:
-          type: ["string", "null"]
-        isActive:
-          type: boolean
-        createdAt:
-          type: string
-      required:
-        - id
-        - clientId
-        - label
-        - scheduledTime
-        - taskType
-        - isActive
-        - createdAt
-
-    CreateCustomTaskBody:
-      type: object
-      properties:
-        label:
-          type: string
-        scheduledTime:
-          type: string
-        taskType:
-          type: ["string", "null"]
-        assignedWorkerId:
-          type: ["integer", "null"]
-      required:
-        - label
-        - scheduledTime
-
-    UpdateCustomTaskBody:
-      type: object
-      properties:
-        label:
-          type: ["string", "null"]
-        scheduledTime:
-          type: ["string", "null"]
-        taskType:
-          type: ["string", "null"]
-        assignedWorkerId:
-          type: ["integer", "null"]
-        isActive:
-          type: ["boolean", "null"]
-
-    Report:
-      type: object
-      properties:
-        id:
-          type: integer
-        workerId:
-          type: ["integer", "null"]
-        workerName:
-          type: ["string", "null"]
-        clientId:
-          type: ["integer", "null"]
-        clientName:
-          type: ["string", "null"]
-        type:
-          type: string
-        title:
-          type: string
-        description:
-          type: string
-        status:
-          type: string
-        adminResponse:
-          type: ["string", "null"]
-        createdAt:
-          type: string
-      required:
-        - id
-        - type
-        - title
-        - description
-        - status
-        - createdAt
-
-    CreateReportBody:
-      type: object
-      properties:
-        workerId:
-          type: ["integer", "null"]
-        clientId:
-          type: ["integer", "null"]
-        type:
-          type: string
-        title:
-          type: string
-        description:
-          type: string
-      required:
-        - type
-        - title
-        - description
-
-    UpdateReportBody:
-      type: object
-      properties:
-        type:
-          type: ["string", "null"]
-        title:
-          type: ["string", "null"]
-        description:
-          type: ["string", "null"]
-        clientId:
-          type: ["integer", "null"]
-        status:
-          type: ["string", "null"]
-        adminResponse:
-          type: ["string", "null"]
 
     Announcement:
       type: object
@@ -1159,3 +573,28 @@ components:
         - title
         - body
         - audience
+
+    DeviceControlState:
+      type: object
+      properties:
+        buzzer:
+          type: boolean
+        ack:
+          type: boolean
+        updatedAt:
+          type: string
+      required:
+        - buzzer
+        - ack
+        - updatedAt
+
+    UpdateDeviceControlBody:
+      type: object
+      properties:
+        buzzer:
+          type: boolean
+        ack:
+          type: boolean
+      required:
+        - buzzer
+        - ack

@@ -21,11 +21,14 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Users, UserCheck, ClipboardList, CheckCircle, Clock, XCircle,
   MessageSquareWarning, AlertTriangle, MessageSquare, Check,
-  Megaphone, Trash2, Send,
+  Megaphone, Trash2, Send, Siren, BellOff, RefreshCw, Radio,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+
+type PopupType = "clients" | "workers" | "logs" | "completed" | "pending" | "missed" | null;
+type DeviceState = { buzzer: boolean; ack: boolean; updatedAt: string };
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
@@ -34,9 +37,7 @@ function StatusBadge({ status }: { status: string }) {
     missed: { label: "Terlepas", cls: "bg-red-100 text-red-800" },
   };
   const s = map[status] ?? { label: status, cls: "bg-muted text-muted-foreground" };
-  return (
-    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>
-  );
+  return <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>;
 }
 
 function TypeBadge({ type }: { type: string }) {
@@ -47,12 +48,8 @@ function TypeBadge({ type }: { type: string }) {
     custom: { label: "Tambahan", cls: "bg-teal-100 text-teal-700" },
   };
   const s = map[type] ?? { label: type, cls: "bg-muted text-muted-foreground" };
-  return (
-    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>
-  );
+  return <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>;
 }
-
-type PopupType = "clients" | "workers" | "logs" | "completed" | "pending" | "missed" | null;
 
 export default function AdminDashboard() {
   const auth = getAuth();
@@ -62,6 +59,11 @@ export default function AdminDashboard() {
   const [respondText, setRespondText] = useState("");
   const qc = useQueryClient();
   const { toast } = useToast();
+  const [deviceState, setDeviceState] = useState<DeviceState>({ buzzer: false, ack: false, updatedAt: new Date().toISOString() });
+  const [deviceBusy, setDeviceBusy] = useState(false);
+  const [annTitle, setAnnTitle] = useState("");
+  const [annBody, setAnnBody] = useState("");
+  const [annAudience, setAnnAudience] = useState<"all" | "current_shift" | "workers" | "nurses">("all");
 
   useEffect(() => {
     if (!auth) navigate("/login");
@@ -76,22 +78,56 @@ export default function AdminDashboard() {
   const { data: allWorkers = [] } = useGetWorkers();
   const { data: reports = [] } = useGetReports({});
   const updateReport = useUpdateReport();
-
   const { data: announcements = [] } = useGetAnnouncements({});
   const createAnnouncement = useCreateAnnouncement();
   const deleteAnnouncement = useDeleteAnnouncement();
-  const [annTitle, setAnnTitle] = useState("");
-  const [annBody, setAnnBody] = useState("");
-  const [annAudience, setAnnAudience] = useState<"all" | "current_shift" | "workers" | "nurses">("all");
+
+  const audienceLabel = (a: string) => {
+    if (a === "current_shift") return "Syif Semasa";
+    if (a === "workers") return "Pekerja Sahaja";
+    if (a === "nurses") return "Jururawat Sahaja";
+    return "Semua Staf";
+  };
+
+  const sendDevice = async (path: string, body?: object, okText?: string) => {
+    setDeviceBusy(true);
+    try {
+      const res = await fetch(`/api/device${path}`, {
+        method: body ? "POST" : "GET",
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!res.ok) throw new Error("request failed");
+      setDeviceState(await res.json());
+      toast({ title: okText ?? "Berjaya" });
+    } catch {
+      toast({ title: "Gagal sambung ke peranti", variant: "destructive" });
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/device/control");
+        if (!res.ok) return;
+        const next = await res.json();
+        if (mounted) setDeviceState(next);
+      } catch {}
+    };
+    load();
+    const timer = setInterval(load, 5000);
+    return () => { mounted = false; clearInterval(timer); };
+  }, []);
 
   const handleCreateAnnouncement = () => {
     if (!annTitle.trim() || !annBody.trim()) {
       toast({ title: "Sila isi tajuk dan mesej", variant: "destructive" });
       return;
     }
-    createAnnouncement.mutate({
-      data: { title: annTitle.trim(), body: annBody.trim(), audience: annAudience },
-    }, {
+    createAnnouncement.mutate({ data: { title: annTitle.trim(), body: annBody.trim(), audience: annAudience } }, {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetAnnouncementsQueryKey() });
         setAnnTitle("");
@@ -111,13 +147,6 @@ export default function AdminDashboard() {
       },
       onError: () => toast({ title: "Gagal padam", variant: "destructive" }),
     });
-  };
-
-  const audienceLabel = (a: string) => {
-    if (a === "current_shift") return "Syif Semasa";
-    if (a === "workers") return "Pekerja Sahaja";
-    if (a === "nurses") return "Jururawat Sahaja";
-    return "Semua Staf";
   };
 
   const pendingSchedule = schedule.filter(s => s.status === "pending");
@@ -277,11 +306,29 @@ export default function AdminDashboard() {
   return (
     <AppShell>
       <div className="p-6 max-w-7xl mx-auto">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">
-            {new Date().toLocaleDateString("ms-MY", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-          </p>
+        <div className="mb-6 flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+            <p className="text-muted-foreground text-sm mt-0.5">{new Date().toLocaleDateString("ms-MY", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium ${deviceState.buzzer ? "bg-red-50 border-red-200 text-red-700" : "bg-green-50 border-green-200 text-green-700"}`}>
+              <Radio size={14} />
+              {deviceState.buzzer ? "Alarm aktif" : deviceState.ack ? "Ack dihantar" : "Peranti sedia"}
+            </div>
+            <button onClick={() => sendDevice("/control/ring", undefined, "Alarm dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 bg-destructive text-destructive-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-destructive/90 disabled:opacity-50">
+              <Siren size={14} />
+              Trigger Alarm
+            </button>
+            <button onClick={() => sendDevice("/control/ack", undefined, "ACK dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
+              <BellOff size={14} />
+              ACK
+            </button>
+            <button onClick={() => sendDevice("/control/reset", undefined, "Peranti direset")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
+              <RefreshCw size={14} />
+              Reset
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
@@ -302,7 +349,6 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {/* Announcements section */}
         <div className="bg-card border border-card-border rounded-xl shadow-sm mb-6">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -315,23 +361,11 @@ export default function AdminDashboard() {
           <div className="p-5 space-y-3 border-b border-border bg-muted/20">
             <div>
               <label className="text-xs font-medium text-foreground block mb-1">Tajuk</label>
-              <input
-                type="text"
-                value={annTitle}
-                onChange={e => setAnnTitle(e.target.value)}
-                placeholder="cth: Mesyuarat staf jam 3 petang"
-                className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-              />
+              <input type="text" value={annTitle} onChange={e => setAnnTitle(e.target.value)} placeholder="cth: Mesyuarat staf jam 3 petang" className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" />
             </div>
             <div>
               <label className="text-xs font-medium text-foreground block mb-1">Mesej</label>
-              <textarea
-                value={annBody}
-                onChange={e => setAnnBody(e.target.value)}
-                placeholder="Tulis pengumuman..."
-                rows={3}
-                className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-              />
+              <textarea value={annBody} onChange={e => setAnnBody(e.target.value)} placeholder="Tulis pengumuman..." rows={3} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none" />
             </div>
             <div>
               <label className="text-xs font-medium text-foreground block mb-1.5">Hantar Kepada</label>
@@ -342,26 +376,14 @@ export default function AdminDashboard() {
                   { v: "workers", l: "Pekerja Sahaja" },
                   { v: "nurses", l: "Jururawat Sahaja" },
                 ] as const).map(opt => (
-                  <button
-                    key={opt.v}
-                    onClick={() => setAnnAudience(opt.v)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                      annAudience === opt.v
-                        ? "bg-primary text-primary-foreground border-primary"
-                        : "bg-background border-border text-foreground hover:bg-muted"
-                    }`}
-                  >
+                  <button key={opt.v} onClick={() => setAnnAudience(opt.v)} className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${annAudience === opt.v ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-foreground hover:bg-muted"}`}>
                     {opt.l}
                   </button>
                 ))}
               </div>
             </div>
             <div className="flex justify-end">
-              <button
-                onClick={handleCreateAnnouncement}
-                disabled={createAnnouncement.isPending}
-                className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
-              >
+              <button onClick={handleCreateAnnouncement} disabled={createAnnouncement.isPending} className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
                 <Send size={14} />
                 Hantar Pengumuman
               </button>
@@ -380,119 +402,12 @@ export default function AdminDashboard() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-medium text-foreground">{a.title}</p>
-                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-                        {audienceLabel(a.audience)}
-                      </span>
+                      <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">{audienceLabel(a.audience)}</span>
                     </div>
                     <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{a.body}</p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {new Date(a.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
-                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">{new Date(a.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
                   </div>
-                  <button
-                    onClick={() => handleDeleteAnnouncement(a.id)}
-                    className="text-muted-foreground hover:text-destructive p-1"
-                    title="Padam"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Reports section */}
-        <div className="bg-card border border-card-border rounded-xl shadow-sm mb-6">
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <MessageSquareWarning size={18} className="text-orange-600" />
-              <h2 className="font-semibold text-foreground">Laporan & Aduan Pekerja</h2>
-              {openReports.length > 0 && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 font-medium">
-                  {openReports.length} terbuka
-                </span>
-              )}
-            </div>
-            <span className="text-xs text-muted-foreground">{reports.length} jumlah</span>
-          </div>
-          {reports.length === 0 ? (
-            <div className="p-8 text-center text-muted-foreground text-sm">Tiada laporan</div>
-          ) : (
-            <div className="divide-y divide-border max-h-96 overflow-y-auto">
-              {reports.slice(0, 10).map(r => (
-                <div key={r.id} className="px-5 py-4">
-                  <div className="flex items-start gap-3">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${r.type === "complaint" ? "bg-red-100" : "bg-blue-100"}`}>
-                      {r.type === "complaint"
-                        ? <AlertTriangle size={15} className="text-red-700" />
-                        : <MessageSquare size={15} className="text-blue-700" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm font-medium text-foreground">{r.title}</p>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${r.type === "complaint" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}>
-                          {r.type === "complaint" ? "Aduan" : "Laporan"}
-                        </span>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${r.status === "open" ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-800"}`}>
-                          {r.status === "open" ? "Terbuka" : "Selesai"}
-                        </span>
-                      </div>
-                      <p className="text-sm text-foreground mt-1 whitespace-pre-wrap">{r.description}</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {r.workerName ?? "Tanpa nama"}
-                        {r.clientName ? ` · ${r.clientName}` : ""}
-                        {" · "}
-                        {new Date(r.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
-                      </p>
-                      {r.adminResponse && (
-                        <div className="mt-2 p-2 bg-muted/50 rounded-lg">
-                          <p className="text-xs font-medium text-foreground">Respon Admin:</p>
-                          <p className="text-xs text-foreground whitespace-pre-wrap">{r.adminResponse}</p>
-                        </div>
-                      )}
-                      {respondId === r.id ? (
-                        <div className="mt-2 space-y-2">
-                          <textarea
-                            value={respondText}
-                            onChange={e => setRespondText(e.target.value)}
-                            placeholder="Tulis respons..."
-                            rows={2}
-                            className="w-full border border-input rounded-lg px-2 py-1.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-                          />
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => handleResolve(r.id, "resolved", respondText)}
-                              className="flex items-center gap-1 bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-green-700"
-                            >
-                              <Check size={13} />
-                              Selesai & Hantar
-                            </button>
-                            <button
-                              onClick={() => { setRespondId(null); setRespondText(""); }}
-                              className="border border-border rounded-lg px-3 py-1.5 text-xs hover:bg-muted"
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        </div>
-                      ) : r.status === "open" ? (
-                        <button
-                          onClick={() => { setRespondId(r.id); setRespondText(r.adminResponse ?? ""); }}
-                          className="mt-2 text-xs text-primary hover:underline"
-                        >
-                          Balas & tutup laporan →
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => handleResolve(r.id, "open")}
-                          className="mt-2 text-xs text-muted-foreground hover:text-primary"
-                        >
-                          Buka semula
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                  <button onClick={() => handleDeleteAnnouncement(a.id)} className="text-muted-foreground hover:text-destructive p-1" title="Padam"><Trash2 size={15} /></button>
                 </div>
               ))}
             </div>
@@ -513,19 +428,13 @@ export default function AdminDashboard() {
                     <span className="text-xs font-mono text-muted-foreground w-12 shrink-0">{entry.scheduledTime}</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{entry.activityLabel}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {entry.clientName}
-                        {entry.assignedWorkerName ? ` · ${entry.assignedWorkerName}` : ""}
-                      </p>
+                      <p className="text-xs text-muted-foreground">{entry.clientName}{entry.assignedWorkerName ? ` · ${entry.assignedWorkerName}` : ""}</p>
                     </div>
                     <TypeBadge type={entry.activityType} />
                   </div>
                 ))}
                 {pendingSchedule.length > 8 && (
-                  <button
-                    onClick={() => setPopup("pending")}
-                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 text-center"
-                  >
+                  <button onClick={() => setPopup("pending")} className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 text-center">
                     +{pendingSchedule.length - 8} lagi — lihat semua
                   </button>
                 )}
@@ -553,10 +462,7 @@ export default function AdminDashboard() {
                   </div>
                 ))}
                 {recentLogs.length > 8 && (
-                  <button
-                    onClick={() => setPopup("logs")}
-                    className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 text-center"
-                  >
+                  <button onClick={() => setPopup("logs")} className="w-full px-5 py-3 text-xs text-primary hover:bg-muted/30 text-center">
                     +{recentLogs.length - 8} lagi — lihat semua
                   </button>
                 )}
