@@ -8,10 +8,8 @@ const char* pass1 = "abcd@12345";
 const char* ssid2 = "Galaxy A71 7FE2";
 const char* pass2 = "1234567890";
 
+const char* baseUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device";
 const char* controlUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control";
-const char* ringUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control/ring";
-const char* ackUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control/ack";
-const char* resetUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control/reset";
 
 #define BUZZER D5
 #define BUTTON D3
@@ -62,14 +60,14 @@ bool fetchControl(bool& buzzer, bool& ack) {
   return true;
 }
 
-void pushControl(bool buzzer, bool ack, const String& url) {
+bool pushControl(bool buzzer, bool ack) {
   DynamicJsonDocument doc(128);
   doc["buzzer"] = buzzer;
   doc["ack"] = ack;
   String body;
   serializeJson(doc, body);
   String response;
-  httpJson(url, "POST", body, response);
+  return httpJson(controlUrl, "POST", body, response);
 }
 
 void syncFromServer() {
@@ -101,7 +99,7 @@ void handleButton() {
     ackOn = true;
     localManual = false;
     noTone(BUZZER);
-    pushControl(false, true, ackUrl);
+    pushControl(false, true);
     return;
   }
 
@@ -110,9 +108,9 @@ void handleButton() {
   ackOn = false;
 
   if (localManual) {
-    pushControl(true, false, ringUrl);
+    pushControl(true, false);
   } else {
-    pushControl(false, false, resetUrl);
+    pushControl(false, false);
     noTone(BUZZER);
   }
 }
