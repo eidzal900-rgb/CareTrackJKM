@@ -2,6 +2,7 @@
 #include <WiFiClientSecure.h>
 #include <ESP8266HTTPClient.h>
 #include <ArduinoJson.h>
+#include <ctype.h>
 
 const char* ssid = "pkm";
 const char* pass = "abcd@12345";
