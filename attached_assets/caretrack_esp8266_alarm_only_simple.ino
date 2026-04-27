@@ -3,11 +3,8 @@
 #include <ESP8266HTTPClient.h>
 #include <ArduinoJson.h>
 
-const char* ssid1 = "pkm";
-const char* pass1 = "abcd@12345";
-const char* ssid2 = "Galaxy A71 7FE2";
-const char* pass2 = "1234567890";
-
+const char* ssid = "pkm";
+const char* pass = "abcd@12345";
 const char* controlUrl = "https://b2a38486-fecb-49aa-b6d2-4d6409b67b34-00-2glste1uuu03o.spock.replit.dev/api/device/control";
 
 #define BUZZER D5
@@ -27,14 +24,9 @@ const unsigned long buttonDebounce = 350;
 void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
   WiFi.mode(WIFI_STA);
-  WiFi.begin(ssid1, pass1);
+  WiFi.begin(ssid, pass);
   unsigned long start = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - start < 12000) delay(500);
-  if (WiFi.status() != WL_CONNECTED) {
-    WiFi.begin(ssid2, pass2);
-    start = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - start < 12000) delay(500);
-  }
 }
 
 bool httpJson(const String& url, const String& method, const String& body, String& response) {
