@@ -187,7 +187,7 @@ export default function AdminDashboard() {
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
               {activeClients.map(c => (
                 <Link key={c.id} href={`/admin/clients/${c.id}`}>
-                  <a className="flex items-center gap-3 py-3 px-1 hover:bg-muted/30 rounded-lg" onClick={() => setPopup(null)}>
+                  <div className="flex items-center gap-3 py-3 px-1 hover:bg-muted/30 rounded-lg">
                     <div className="w-9 h-9 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
                       <span className="text-primary font-semibold text-sm">{c.name[0]}</span>
                     </div>
@@ -195,7 +195,7 @@ export default function AdminDashboard() {
                       <p className="text-sm font-medium">{c.name}</p>
                       <p className="text-xs text-muted-foreground">{[c.roomNumber && `Bilik ${c.roomNumber}`, c.diagnosis].filter(Boolean).join(" · ")}</p>
                     </div>
-                  </a>
+                  </div>
                 </Link>
               ))}
             </div>
