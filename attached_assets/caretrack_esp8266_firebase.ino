@@ -18,7 +18,7 @@ const char* firebaseHost =
 const char* firebaseAuth = "";
 
 // ================= TELEGRAM =================
-const char* botToken = "YOUR_BOT_TOKEN";
+const char* botToken = "";
 const char* chatIDs[] = { "755267525" };
 const int NUM_CHAT = sizeof(chatIDs) / sizeof(chatIDs[0]);
 
@@ -173,6 +173,16 @@ bool pushControl(bool buzzer, bool ack) {
   return firebaseRequest("/control.json", "PATCH", body, response);
 }
 
+bool pushHeartbeat() {
+  DynamicJsonDocument doc(128);
+  doc["online"] = true;
+  doc["updatedAt"] = (uint32_t)timeClient.getEpochTime();
+  String body;
+  serializeJson(doc, body);
+  String response;
+  return firebaseRequest("/device/esp8266.json", "PATCH", body, response);
+}
+
 // ================= TELEGRAM =================
 String urlEncode(const String& str) {
   String out;
@@ -240,6 +250,7 @@ void triggerTask(Task &t) {
 // ================= SYNC =================
 void syncFromServer() {
   if (!fetchControl()) return;
+  pushHeartbeat();
 
   if (serverAck) {
     state = ACK;
