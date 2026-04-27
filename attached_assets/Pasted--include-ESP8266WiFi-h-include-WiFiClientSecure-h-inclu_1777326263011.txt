@@ -1,0 +1,334 @@
+#include <ESP8266WiFi.h>
+#include <WiFiClientSecure.h>
+#include <ESP8266HTTPClient.h>
+#include <NTPClient.h>
+#include <WiFiUdp.h>
+#include <ArduinoJson.h>
+
+// ================= WIFI =================
+const char* ssid1 = "pkm";
+const char* pass1 = "abcd@12345";
+
+const char* ssid2 = "Galaxy A71 7FE2";
+const char* pass2 = "1234567890";
+
+// ================= FIREBASE =================
+const char* firebaseHost =
+"https://smart-elderly-care-syste-63fc2-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+// ================= TELEGRAM =================
+const char* botToken = "YOUR_BOT_TOKEN";
+
+const char* chatIDs[] = {
+  "755267525",
+  "123456789",
+  "987654321"
+};
+
+const int NUM_CHAT = sizeof(chatIDs) / sizeof(chatIDs[0]);
+
+WiFiClientSecure client;
+
+// ================= TIME =================
+WiFiUDP ntpUDP;
+NTPClient timeClient(ntpUDP, "pool.ntp.org", 28800, 60000);
+
+// ================= PIN =================
+#define BUZZER D5
+#define BUTTON D3
+
+// ================= STATE =================
+enum State { IDLE, MANUAL, ALARM, ACK };
+State state = IDLE;
+
+bool manualBuzz = false;
+
+// ================= TASK =================
+struct Task {
+  int hour;
+  int minute;
+  String type;
+  String name;
+  bool done;
+};
+
+Task schedule[] = {
+  {0, 0, "adl", "Terlentang (Midnight Position)", false},
+  {4, 0, "adl", "Mengiring Kiri", false},
+  {6, 30, "adl", "Morning Routine", false},
+  {8, 0, "med", "Terlentang & Morning Medication 1", false},
+  {12, 0, "adl", "Mengiring Kanan", false},
+  {12, 0, "med", "Lunch Medication", false},
+  {15, 0, "med", "Medication 2", false},
+  {16, 0, "adl", "Terlentang Afternoon Position", false},
+  {20, 0, "med", "Night Medication", false},
+  {20, 0, "adl", "Mengiring kiri (Comfort Position)", false},
+  {21, 0, "adl", "Sleep", false},
+  {23, 0, "med", "Medication 3", false}
+};
+
+unsigned long lastButton = 0;
+String lastKey = "";
+
+// ================= WIFI =================
+void connectWiFi() {
+  if (WiFi.status() == WL_CONNECTED) return;
+
+  Serial.println("Connecting WiFi...");
+
+  WiFi.disconnect();
+  delay(200);
+
+  WiFi.begin(ssid1, pass1);
+  int retry = 0;
+
+  while (WiFi.status() != WL_CONNECTED && retry < 10) {
+    delay(500);
+    Serial.print(".");
+    retry++;
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\nConnected SSID1");
+    return;
+  }
+
+  WiFi.begin(ssid2, pass2);
+  retry = 0;
+
+  while (WiFi.status() != WL_CONNECTED && retry < 10) {
+    delay(500);
+    Serial.print(".");
+    retry++;
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\nConnected SSID2");
+  }
+}
+
+// ================= TELEGRAM =================
+String urlEncode(String str) {
+  String encoded = "";
+  char buf[4];
+
+  for (int i = 0; i < str.length(); i++) {
+    char c = str[i];
+
+    if (isalnum(c)) encoded += c;
+    else {
+      sprintf(buf, "%%%02X", c);
+      encoded += buf;
+    }
+  }
+  return encoded;
+}
+
+void sendTelegramAll(String msg) {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  for (int i = 0; i < NUM_CHAT; i++) {
+    client.setInsecure();
+
+    if (!client.connect("api.telegram.org", 443)) continue;
+
+    String url = "/bot" + String(botToken) +
+                 "/sendMessage?chat_id=" + String(chatIDs[i]) +
+                 "&text=" + urlEncode(msg);
+
+    client.print(String("GET ") + url + " HTTP/1.1\r\n" +
+                 "Host: api.telegram.org\r\n" +
+                 "Connection: close\r\n\r\n");
+
+    delay(100);
+  }
+}
+
+// ================= FIREBASE CONTROL =================
+const char* serverHost = "https://ais-dev-...run.app";
+void checkControl() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  
+  WiFiClientSecure httpsClient;
+  httpsClient.setInsecure();
+  HTTPClient http;
+
+  // Poll for control status
+       String url = "https://ais-dev-3i6vxfpla36723dfs7xisz-729313542200.asia-southeast1.run.app/api/control";
+     http.begin(httpsClient, url);
+  int code = http.GET();
+
+  if (code == 200) {
+    String payload = http.getString();
+    DynamicJsonDocument doc(256);
+    deserializeJson(doc, payload);
+
+    bool buzzer = doc["buzzer"] | false;
+    bool ack = doc["ack"] | false;
+
+    // ================= WEB OFF FIX =================
+    if (!buzzer) {
+      manualBuzz = false;
+      state = IDLE;   // 🔥 FIX UTAMA
+
+      noTone(BUZZER);
+      analogWrite(BUZZER, 0);
+
+      Serial.println("FORCE STOP FROM WEB");
+    }
+
+    // ================= WEB ON =================
+    if (buzzer && state != ALARM) {
+      state = MANUAL;
+      manualBuzz = true;
+    }
+
+    // ================= ACK =================
+    if (ack) {
+      state = ACK;
+      manualBuzz = false;
+
+      noTone(BUZZER);
+      analogWrite(BUZZER, 0);
+
+      sendTelegramAll("ACK FROM APP");
+
+      http.end();
+
+      http.begin(httpsClient,
+        String(firebaseHost) + "/control/ack.json");
+
+      http.PUT("false");
+      http.end();
+
+      return;
+    }
+  }
+
+  http.end();
+}
+
+// ================= BUZZER =================
+void beep(int v, int d) {
+  analogWrite(BUZZER, v);
+  delay(d);
+  analogWrite(BUZZER, 0);
+}
+
+void alarmSound() {
+  tone(BUZZER, 1200);
+  delay(120);
+  noTone(BUZZER);
+  delay(120);
+}
+
+// ================= TASK =================
+void triggerTask(Task &t) {
+  if (t.done) return;
+
+  t.done = true;
+  state = ALARM;
+
+  sendTelegramAll("ALARM: " + t.name);
+
+  Serial.println("TASK TRIGGERED: " + t.name);
+}
+
+// ================= BUTTON =================
+void handleButton() {
+  if (digitalRead(BUTTON) == LOW &&
+      millis() - lastButton > 300) {
+
+    lastButton = millis();
+
+    if (state == ALARM) {
+      state = ACK;
+      manualBuzz = false;
+
+      noTone(BUZZER);
+
+      sendTelegramAll("ACK BUTTON");
+
+      Serial.println("ACK BY BUTTON");
+    }
+    else {
+      manualBuzz = !manualBuzz;
+
+      if (manualBuzz) state = MANUAL;
+      else state = IDLE;
+    }
+  }
+}
+
+// ================= SETUP =================
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(BUZZER, OUTPUT);
+  pinMode(BUTTON, INPUT_PULLUP);
+
+  connectWiFi();
+
+  timeClient.begin();
+  timeClient.update();
+}
+
+// ================= LOOP =================
+void loop() {
+  connectWiFi();
+
+  timeClient.update();
+
+  handleButton();
+
+  checkControl();
+
+  int h = timeClient.getHours();
+  int m = timeClient.getMinutes();
+
+  String key = String(h) + ":" + String(m);
+
+  // ================= TASK CHECK =================
+  if (key != lastKey) {
+    for (int i = 0; i < sizeof(schedule)/sizeof(schedule[0]); i++) {
+      if (!schedule[i].done &&
+          schedule[i].hour == h &&
+          schedule[i].minute == m) {
+
+        triggerTask(schedule[i]);
+      }
+    }
+
+    lastKey = key;
+  }
+
+  // ================= DAILY RESET =================
+  if (h == 0 && m == 0) {
+    for (int i = 0; i < sizeof(schedule)/sizeof(schedule[0]); i++) {
+      schedule[i].done = false;
+    }
+  }
+
+  // ================= STATE MACHINE =================
+  switch (state) {
+
+    case ALARM:
+      alarmSound();
+      break;
+
+    case MANUAL:
+      if (manualBuzz) {
+        beep(600, 200);
+        delay(200);
+      }
+      break;
+
+    case ACK:
+      noTone(BUZZER);
+      break;
+
+    case IDLE:
+      noTone(BUZZER);
+      break;
+  }
+}
