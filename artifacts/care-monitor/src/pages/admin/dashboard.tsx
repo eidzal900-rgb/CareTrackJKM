@@ -30,6 +30,12 @@ import {
 type PopupType = "clients" | "workers" | "logs" | "completed" | "pending" | "missed" | null;
 type DeviceState = { buzzer: boolean; ack: boolean; updatedAt: string };
 const BASE_URL = import.meta.env.BASE_URL;
+const firebaseConfig = {
+  apiKey: "AIzaSyB-3vOQgC0IjIjwEctBMTIRG8OUanEkrOE",
+  authDomain: "smart-elderly-care-syste-63fc2.firebaseapp.com",
+  databaseURL: "https://smart-elderly-care-syste-63fc2-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "smart-elderly-care-syste-63fc2",
+};
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
@@ -94,8 +100,8 @@ export default function AdminDashboard() {
   const sendDevice = async (path: string, body?: object, okText?: string) => {
     setDeviceBusy(true);
     try {
-      const res = await fetch(`/api/device${path}`, {
-        method: body ? "POST" : "GET",
+      const res = await fetch(`${BASE_URL}api/device${path}`, {
+        method: "POST",
         headers: body ? { "Content-Type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
       });
@@ -326,15 +332,15 @@ export default function AdminDashboard() {
               <Radio size={14} />
               {!deviceOnline ? "Peranti luar talian" : deviceState.buzzer ? "Alarm aktif" : deviceState.ack ? "Ack dihantar" : "Peranti sedia"}
             </div>
-            <button onClick={() => sendDevice("/control/ring", undefined, "Alarm dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 bg-destructive text-destructive-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-destructive/90 disabled:opacity-50">
+            <button onClick={() => sendDevice("/control", { buzzer: true, ack: false }, "Alarm dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 bg-destructive text-destructive-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-destructive/90 disabled:opacity-50">
               <Siren size={14} />
               Trigger Alarm
             </button>
-            <button onClick={() => sendDevice("/control/ack", undefined, "ACK dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
+            <button onClick={() => sendDevice("/control", { buzzer: false, ack: true }, "ACK dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
               <BellOff size={14} />
               ACK
             </button>
-            <button onClick={() => sendDevice("/control/reset", undefined, "Peranti direset")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
+            <button onClick={() => sendDevice("/control", { buzzer: false, ack: false }, "Peranti direset")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
               <RefreshCw size={14} />
               Reset
             </button>
