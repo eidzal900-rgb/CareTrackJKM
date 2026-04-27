@@ -106,8 +106,8 @@ void handleButton() {
   lastButton = millis();
 
   if (buzzerOn && !ackOn) {
-    buzzerOn = false;
     ackOn = true;
+    buzzerOn = false;
     noTone(BUZZER);
     pushControl(false, true);
     return;
@@ -123,9 +123,13 @@ void handleButton() {
 void syncFromServer() {
   if (!fetchControl()) return;
 
-  if (!buzzerOn && !ackOn) {
+  if (ackOn) {
+    buzzerOn = false;
     noTone(BUZZER);
+    return;
   }
+
+  if (!buzzerOn) noTone(BUZZER);
 }
 
 void setup() {
