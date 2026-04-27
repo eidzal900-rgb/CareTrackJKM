@@ -15,7 +15,6 @@ WiFiClientSecure client;
 
 bool buzzerOn = false;
 bool ackOn = false;
-bool localManual = false;
 unsigned long lastPoll = 0;
 unsigned long lastButton = 0;
 unsigned long lastBeep = 0;
@@ -54,8 +53,6 @@ bool firebaseRequest(const String& path, const String& method, const String& bod
   int code = -1;
   if (method == "GET") code = http.GET();
   else if (method == "PATCH") code = http.PATCH(body);
-  else if (method == "POST") code = http.POST(body);
-  else if (method == "PUT") code = http.PUT(body);
 
   if (code > 0) response = http.getString();
   http.end();
@@ -72,14 +69,14 @@ bool fetchControl() {
   return true;
 }
 
-bool pushControl(bool buzzer, bool ack) {
+void pushControl(bool buzzer, bool ack) {
   DynamicJsonDocument doc(128);
   doc["buzzer"] = buzzer;
   doc["ack"] = ack;
   String body;
   serializeJson(doc, body);
   String response;
-  return firebaseRequest("/control.json", "PATCH", body, response);
+  firebaseRequest("/control.json", "PATCH", body, response);
 }
 
 void beepAlarm() {
@@ -99,27 +96,21 @@ void handleButton() {
   if (buzzerOn && !ackOn) {
     buzzerOn = false;
     ackOn = true;
-    localManual = false;
     noTone(BUZZER);
     pushControl(false, true);
     return;
   }
 
-  localManual = !localManual;
-  buzzerOn = localManual;
+  buzzerOn = !buzzerOn;
   ackOn = false;
+  pushControl(buzzerOn, false);
 
-  if (localManual) {
-    pushControl(true, false);
-  } else {
-    pushControl(false, false);
-    noTone(BUZZER);
-  }
+  if (!buzzerOn) noTone(BUZZER);
 }
 
 void syncFromServer() {
   if (!fetchControl()) return;
-  if (!buzzerOn && !ackOn) localManual = false;
+  if (!buzzerOn && !ackOn) noTone(BUZZER);
 }
 
 void setup() {

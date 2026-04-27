@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>ESP Control Panel</title>
+
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      padding: 40px;
+      background: #f4f6f8;
+    }
+
+    h2 {
+      margin-bottom: 20px;
+    }
+
+    button {
+      width: 200px;
+      padding: 20px;
+      margin: 10px;
+      font-size: 18px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .on { background: green; color: white; }
+    .off { background: red; color: white; }
+    .ack { background: orange; color: white; }
+
+    .status {
+      margin-top: 20px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>🔔 ESP BUZZER CONTROL</h2>
+
+<button class="on" onclick="buzzerOn()">BUZZER ON</button>
+<button class="off" onclick="buzzerOff()">BUZZER OFF</button>
+<button class="ack" onclick="ackAlarm()">ACK ALARM</button>
+
+<div class="status" id="status">Status: -</div>
+
+<script>
+
+// ================= FIREBASE CONFIG =================
+const firebaseConfig = {
+  apiKey: "AIzaSyB-3vOQgC0IjIjwEctBMTIRG8OUanEkrOE",
+  authDomain: "smart-elderly-care-syste-63fc2.firebaseapp.com",
+  databaseURL: "https://smart-elderly-care-syste-63fc2-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "smart-elderly-care-syste-63fc2"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ================= BUTTON ACTION =================
+function buzzerOn() {
+  db.ref("control").update({
+    buzzer: true
+  });
+}
+
+function buzzerOff() {
+  db.ref("control").update({
+    buzzer: false
+  });
+}
+
+function ackAlarm() {
+  db.ref("control").update({
+    ack: true
+  });
+}
+
+// ================= LIVE STATUS =================
+db.ref("control").on("value", (snap) => {
+  const data = snap.val();
+
+  if (!data) return;
+
+  document.getElementById("status").innerText =
+    "Buzzer: " + data.buzzer +
+    " | ACK: " + data.ack;
+});
+
+</script>
+
+</body>
+</html>
