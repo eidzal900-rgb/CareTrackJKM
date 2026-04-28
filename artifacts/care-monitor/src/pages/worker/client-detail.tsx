@@ -49,6 +49,7 @@ export default function WorkerClientDetail() {
   const [logModal, setLogModal] = useState<{
     activityType: string;
     activityLabel: string;
+    scheduledTime: string;
     applyAll?: boolean;
   } | null>(null);
   const [logForm, setLogForm] = useState({ status: "completed", notes: "" });
@@ -64,7 +65,9 @@ export default function WorkerClientDetail() {
 
   const handleLogActivity = () => {
     if (!logModal) return;
-    const targetEntries = logModal.applyAll ? remainingActivities : [logModal];
+    const targetEntries = logModal.applyAll
+      ? remainingActivities.filter(entry => entry.activityLabel === logModal.activityLabel && entry.scheduledTime === logModal.scheduledTime)
+      : [logModal];
     if (targetEntries.length === 0) return;
 
     const createNext = (index: number) => {
@@ -91,7 +94,7 @@ export default function WorkerClientDetail() {
             qc.invalidateQueries({ queryKey: getGetTodayScheduleQueryKey() });
             setLogModal(null);
             setLogForm({ status: "completed", notes: "" });
-            toast({ title: logModal.applyAll ? "Semua aktiviti direkod" : "Aktiviti direkod" });
+            toast({ title: logModal.applyAll ? "Kumpulan aktiviti direkod" : "Aktiviti direkod" });
           },
           onError: () => toast({ title: "Gagal merekod", variant: "destructive" }),
         }
@@ -189,7 +192,7 @@ export default function WorkerClientDetail() {
                     ) : (
                       <button
                         onClick={() => {
-                          setLogModal({ activityType: entry.activityType, activityLabel: entry.activityLabel });
+                          setLogModal({ activityType: entry.activityType, activityLabel: entry.activityLabel, scheduledTime: entry.scheduledTime });
                           setLogForm({ status: "completed", notes: "" });
                         }}
                         className="text-xs font-medium text-primary hover:underline"
