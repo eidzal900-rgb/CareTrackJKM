@@ -9,6 +9,7 @@ import AdminWorkers from "@/pages/admin/workers";
 import AdminClients from "@/pages/admin/clients";
 import AdminClientDetail from "@/pages/admin/client-detail";
 import AdminLogs from "@/pages/admin/logs";
+import AdminReports from "@/pages/admin/reports";
 import WorkerDashboard from "@/pages/worker/dashboard";
 import WorkerClientDetail from "@/pages/worker/client-detail";
 import ProfilePage from "@/pages/profile";
@@ -31,6 +32,7 @@ function Router() {
       <Route path="/admin/clients" component={AdminClients} />
       <Route path="/admin/clients/:id" component={AdminClientDetail} />
       <Route path="/admin/logs" component={AdminLogs} />
+      <Route path="/admin/reports" component={AdminReports} />
       <Route path="/worker" component={WorkerDashboard} />
       <Route path="/worker/clients/:id" component={WorkerClientDetail} />
       <Route path="/profil" component={ProfilePage} />

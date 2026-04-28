@@ -12,6 +12,7 @@ import {
   X,
   Heart,
   UserCircle,
+  MessageSquareWarning,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ const adminNav: NavItem[] = [
   { href: "/admin/workers", label: "Pekerja", icon: <UserCheck size={18} /> },
   { href: "/admin/clients", label: "Klien", icon: <Users size={18} /> },
   { href: "/admin/logs", label: "Log Penjagaan", icon: <ClipboardList size={18} /> },
+  { href: "/admin/reports", label: "Laporan & Aduan", icon: <MessageSquareWarning size={18} /> },
   { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
 ];
 
