@@ -230,6 +230,13 @@ export default function WorkerClientDetail() {
                       </button>
                     ))}
                   </div>
+                  <button
+                    onClick={() => setLogModal(m => m ? { ...m, applyAll: true } : m)}
+                    disabled={createLog.isPending}
+                    className="mt-2 inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium rounded-md border border-primary text-primary hover:bg-primary/5 disabled:opacity-50 transition-colors"
+                  >
+                    Semua
+                  </button>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Nota (pilihan)</label>
@@ -252,13 +259,6 @@ export default function WorkerClientDetail() {
                   Simpan
                 </button>
               </div>
-              <button
-                onClick={() => setLogModal(m => m ? { ...m, applyAll: true } : m)}
-                disabled={createLog.isPending}
-                className="mt-3 w-full border border-primary text-primary rounded-lg py-2.5 text-sm font-medium hover:bg-primary/5 disabled:opacity-50 transition-colors"
-              >
-                Semua
-              </button>
             </div>
           </div>
         )}
