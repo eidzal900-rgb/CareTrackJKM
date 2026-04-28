@@ -9,6 +9,7 @@ import customTasksRouter from "./customTasks";
 import reportsRouter from "./reports";
 import announcementsRouter from "./announcements";
 import deviceRouter from "./device";
+import alertsRouter from "./alerts";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(customTasksRouter);
 router.use(reportsRouter);
 router.use(announcementsRouter);
 router.use(deviceRouter);
+router.use(alertsRouter);
 
 export default router;

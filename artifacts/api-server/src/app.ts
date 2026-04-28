@@ -5,13 +5,17 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { db, workersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import {
+  getDeviceState,
+  setDeviceState,
+  ringBuzzer,
+  ackBuzzer,
+  resetBuzzer,
+} from "./lib/deviceState";
+import { addAlert } from "./lib/alerts";
+import { startScheduler } from "./lib/scheduler";
 
 const app: Express = express();
-let deviceState = {
-  buzzer: false,
-  ack: false,
-  updatedAt: new Date().toISOString(),
-};
 
 async function notifyCurrentShiftWorkers(message: string) {
   const workers = await db.select().from(workersTable).where(eq(workersTable.isOnline, true));
@@ -23,15 +27,6 @@ async function notifyCurrentShiftWorkers(message: string) {
       message,
     }, "shift notification");
   }
-}
-
-async function ringDeviceForTask(taskName: string, scheduledTime: string) {
-  deviceState = {
-    buzzer: true,
-    ack: false,
-    updatedAt: new Date().toISOString(),
-  };
-  logger.info({ taskName, scheduledTime }, "device buzzer triggered");
 }
 
 app.use(
@@ -62,29 +57,25 @@ app.get("/api/device", (_req, res) => {
 });
 
 app.get("/api/device/control", (_req, res) => {
-  res.json(deviceState);
+  res.json(getDeviceState());
 });
 
 app.post("/api/device/control", (req, res) => {
   const buzzer = !!req.body?.buzzer;
   const ack = !!req.body?.ack;
-  deviceState = { buzzer, ack, updatedAt: new Date().toISOString() };
-  res.json(deviceState);
+  res.json(setDeviceState({ buzzer, ack }));
 });
 
 app.post("/api/device/control/ring", (_req, res) => {
-  deviceState = { buzzer: true, ack: false, updatedAt: new Date().toISOString() };
-  res.json(deviceState);
+  res.json(ringBuzzer());
 });
 
 app.post("/api/device/control/ack", (_req, res) => {
-  deviceState = { buzzer: false, ack: true, updatedAt: new Date().toISOString() };
-  res.json(deviceState);
+  res.json(ackBuzzer());
 });
 
 app.post("/api/device/control/reset", (_req, res) => {
-  deviceState = { buzzer: false, ack: false, updatedAt: new Date().toISOString() };
-  res.json(deviceState);
+  res.json(resetBuzzer());
 });
 
 app.post("/api/tasks/trigger", async (req, res) => {
@@ -95,10 +86,20 @@ app.post("/api/tasks/trigger", async (req, res) => {
     return;
   }
   await notifyCurrentShiftWorkers(`Tugasan bermula: ${taskName} (${scheduledTime})`);
-  await ringDeviceForTask(taskName, scheduledTime);
-  res.json({ ok: true, taskName, scheduledTime, deviceState });
+  addAlert({
+    taskName,
+    scheduledTime,
+    activityType: "manual",
+    clientId: null,
+    clientName: null,
+    assignedWorkerId: null,
+  });
+  const state = ringBuzzer();
+  res.json({ ok: true, taskName, scheduledTime, deviceState: state });
 });
 
 app.use("/api", router);
+
+startScheduler(15_000);
 
 export default app;

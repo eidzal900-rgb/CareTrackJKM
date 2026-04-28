@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { getAuth } from "@/lib/auth";
 import AppShell from "@/components/layout/AppShell";
@@ -22,10 +22,46 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Users, ChevronRight, Clock, MessageSquareWarning, Plus,
   AlertTriangle, MessageSquare, Pencil, Trash2, Power, Circle, Megaphone,
+  Bell, X,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
+
+const BASE_URL = import.meta.env.BASE_URL;
+
+type TaskAlert = {
+  id: string;
+  taskName: string;
+  scheduledTime: string;
+  activityType: string;
+  clientId: number | null;
+  clientName: string | null;
+  assignedWorkerId: number | null;
+  createdAt: string;
+};
+
+function playBeep() {
+  try {
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.65);
+    setTimeout(() => ctx.close().catch(() => undefined), 800);
+  } catch {
+    // ignore
+  }
+}
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
@@ -91,6 +127,62 @@ export default function WorkerDashboard() {
   };
   const [shiftPrompt, setShiftPrompt] = useState(false);
   const [endShiftConfirm, setEndShiftConfirm] = useState(false);
+  const [activeAlerts, setActiveAlerts] = useState<TaskAlert[]>([]);
+  const seenAlertIds = useRef<Set<string>>(new Set());
+
+  // Request browser notification permission once
+  useEffect(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission === "default") {
+      Notification.requestPermission().catch(() => undefined);
+    }
+  }, []);
+
+  // Poll task alerts for this worker every 20s; only fire when worker is on shift
+  useEffect(() => {
+    if (!workerId) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch(`${BASE_URL}api/alerts?workerId=${workerId}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const list = (await res.json()) as TaskAlert[];
+        if (cancelled) return;
+        setActiveAlerts(list);
+        if (!workerInfo?.isOnline) return; // only notify when on shift
+        for (const a of list) {
+          if (seenAlertIds.current.has(a.id)) continue;
+          seenAlertIds.current.add(a.id);
+          playBeep();
+          if ("Notification" in window && Notification.permission === "granted") {
+            try {
+              new Notification(`Tugasan: ${a.taskName}`, {
+                body: `${a.scheduledTime}${a.clientName ? ` · ${a.clientName}` : ""}`,
+                tag: a.id,
+              });
+            } catch {
+              // ignore
+            }
+          }
+          toast({ title: `Tugasan: ${a.taskName}`, description: `${a.scheduledTime}${a.clientName ? ` · ${a.clientName}` : ""}` });
+        }
+      } catch {
+        // ignore
+      }
+    };
+    load();
+    const t = setInterval(load, 20_000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [workerId, workerInfo?.isOnline]);
+
+  const dismissAlert = async (id: string) => {
+    try {
+      await fetch(`${BASE_URL}api/alerts/${id}/dismiss`, { method: "POST" });
+    } catch {
+      // ignore
+    }
+    setActiveAlerts(prev => prev.filter(a => a.id !== id));
+  };
 
   // After login: ask "start shift?" if not already online and not asked today
   useEffect(() => {
@@ -344,6 +436,39 @@ export default function WorkerDashboard() {
             )
           )}
         </div>
+
+        {activeAlerts.length > 0 && (
+          <div className="mb-6 space-y-2">
+            {activeAlerts.map(a => (
+              <div key={a.id} className="bg-red-50 border border-red-300 rounded-xl p-4 flex items-start gap-3 animate-pulse">
+                <div className="w-9 h-9 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                  <Bell size={16} className="text-red-700" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-semibold text-red-900">Tugasan: {a.taskName}</p>
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-red-200 text-red-900 font-medium font-mono">
+                      {a.scheduledTime}
+                    </span>
+                  </div>
+                  {a.clientName && (
+                    <p className="text-sm text-red-900/80 mt-1">Klien: {a.clientName}</p>
+                  )}
+                  <p className="text-xs text-red-700/70 mt-1">
+                    {new Date(a.createdAt).toLocaleString("ms-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+                <button
+                  onClick={() => dismissAlert(a.id)}
+                  title="Tutup"
+                  className="p-1.5 rounded-lg hover:bg-red-100"
+                >
+                  <X size={16} className="text-red-700" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         {announcements.length > 0 && (
           <div className="mb-6 space-y-2">
