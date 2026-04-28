@@ -17,7 +17,7 @@ interface WorkerForm {
   name: string;
   email: string;
   phone: string;
-  role: string;
+  role: "worker" | "nurse" | "supervisor";
 }
 
 const emptyForm: WorkerForm = { name: "", email: "", phone: "", role: "worker" };
@@ -66,7 +66,7 @@ export default function AdminWorkers() {
         { id: editId, data: { name: form.name, email: form.email, phone: form.phone || null, role: form.role } },
         {
           onSuccess: () => { invalidate(); setShowModal(false); toast({ title: "Pekerja dikemaskini" }); },
-          onError: () => toast({ title: "Gagal kemaskini", variant: "destructive" }),
+          onError: (error: any) => toast({ title: error?.message ?? "Gagal kemaskini", variant: "destructive" }),
         }
       );
     } else {
@@ -74,7 +74,7 @@ export default function AdminWorkers() {
         { data: { name: form.name, email: form.email, phone: form.phone || null, role: form.role } },
         {
           onSuccess: () => { invalidate(); setShowModal(false); toast({ title: "Pekerja ditambah" }); },
-          onError: () => toast({ title: "Gagal tambah", variant: "destructive" }),
+          onError: (error: any) => toast({ title: error?.message ?? "Gagal tambah", variant: "destructive" }),
         }
       );
     }
