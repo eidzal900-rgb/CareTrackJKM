@@ -413,10 +413,13 @@ export default function AdminClientDetail() {
         )}
 
         {taskModal && (
-          <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-            <div className="bg-card rounded-2xl shadow-xl border border-card-border w-full max-w-md p-6">
-              <h2 className="text-lg font-semibold mb-5">{editTaskId ? "Kemaskini Tugasan" : "Tambah Tugasan"}</h2>
-              <div className="space-y-4">
+          <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-card sm:rounded-2xl rounded-t-2xl shadow-xl border border-card-border w-full max-w-md flex flex-col max-h-[95vh] sm:max-h-[90vh]">
+              <div className="px-6 pt-5 pb-3 border-b border-border shrink-0 flex items-center justify-between">
+                <h2 className="text-lg font-semibold">{editTaskId ? "Kemaskini Tugasan" : "Tambah Tugasan"}</h2>
+                <button onClick={() => setTaskModal(false)} className="text-muted-foreground hover:text-foreground text-2xl leading-none px-2 -mr-2" aria-label="Tutup">×</button>
+              </div>
+              <div className="px-6 py-4 overflow-y-auto flex-1 space-y-4">
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Nama Tugasan *</label>
                   <input
@@ -466,7 +469,7 @@ export default function AdminClientDetail() {
                   </p>
                 </div>
               </div>
-              <div className="flex gap-3 mt-6">
+              <div className="flex gap-3 px-6 py-4 border-t border-border shrink-0 bg-card sm:rounded-b-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
                 <button onClick={() => setTaskModal(false)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
                 <button
                   onClick={handleSaveTask}

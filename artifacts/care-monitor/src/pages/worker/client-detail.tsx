@@ -209,11 +209,16 @@ export default function WorkerClientDetail() {
 
         {/* Log modal */}
         {logModal && (
-          <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-            <div className="bg-card rounded-2xl shadow-xl border border-card-border w-full max-w-md p-6">
-              <h2 className="text-lg font-semibold mb-1">Rekod Aktiviti</h2>
-              <p className="text-sm text-muted-foreground mb-5">{logModal.activityLabel}</p>
-              <div className="space-y-4">
+          <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-card sm:rounded-2xl rounded-t-2xl shadow-xl border border-card-border w-full max-w-md flex flex-col max-h-[95vh] sm:max-h-[90vh]">
+              <div className="px-6 pt-5 pb-3 border-b border-border shrink-0 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold">Rekod Aktiviti</h2>
+                  <p className="text-sm text-muted-foreground truncate">{logModal.activityLabel}</p>
+                </div>
+                <button onClick={() => setLogModal(null)} className="text-muted-foreground hover:text-foreground text-2xl leading-none px-2 -mr-2 shrink-0" aria-label="Tutup">×</button>
+              </div>
+              <div className="px-6 py-4 overflow-y-auto flex-1 space-y-4">
                 <div>
                   <label className="block text-sm font-medium mb-2">Status</label>
                   <div className="grid grid-cols-3 gap-2">
@@ -252,7 +257,7 @@ export default function WorkerClientDetail() {
                   />
                 </div>
               </div>
-              <div className="flex gap-3 mt-6">
+              <div className="flex gap-3 px-6 py-4 border-t border-border shrink-0 bg-card sm:rounded-b-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
                 <button onClick={() => setLogModal(null)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted transition-colors">Batal</button>
                 <button
                   onClick={handleLogActivity}
