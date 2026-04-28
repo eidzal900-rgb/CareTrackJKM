@@ -19,14 +19,18 @@ router.get("/workers", async (_req, res) => {
 });
 
 router.post("/workers", async (req, res) => {
-  const body = CreateWorkerBody.parse(req.body);
-  const [worker] = await db.insert(workersTable).values({
-    name: body.name,
-    email: body.email,
-    phone: body.phone ?? null,
-    role: body.role,
-  }).returning();
-  res.status(201).json(shapeWorker(worker));
+  try {
+    const body = CreateWorkerBody.parse(req.body);
+    const [worker] = await db.insert(workersTable).values({
+      name: body.name,
+      email: body.email,
+      phone: body.phone ?? null,
+      role: body.role,
+    }).returning();
+    res.status(201).json(shapeWorker(worker));
+  } catch (error: any) {
+    res.status(400).json({ error: error?.issues?.[0]?.message ?? "Gagal tambah pekerja" });
+  }
 });
 
 router.get("/workers/:id", async (req, res) => {
@@ -40,16 +44,20 @@ router.get("/workers/:id", async (req, res) => {
 router.patch("/workers/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
-  const body = UpdateWorkerBody.parse(req.body);
-  const updates: Record<string, unknown> = {};
-  if (body.name != null) updates.name = body.name;
-  if (body.email != null) updates.email = body.email;
-  if (body.phone !== undefined) updates.phone = body.phone;
-  if (body.role != null) updates.role = body.role;
-  if (body.isActive != null) updates.isActive = body.isActive;
-  const [worker] = await db.update(workersTable).set(updates).where(eq(workersTable.id, id)).returning();
-  if (!worker) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(shapeWorker(worker));
+  try {
+    const body = UpdateWorkerBody.parse(req.body);
+    const updates: Record<string, unknown> = {};
+    if (body.name != null) updates.name = body.name;
+    if (body.email != null) updates.email = body.email;
+    if (body.phone !== undefined) updates.phone = body.phone;
+    if (body.role != null) updates.role = body.role;
+    if (body.isActive != null) updates.isActive = body.isActive;
+    const [worker] = await db.update(workersTable).set(updates).where(eq(workersTable.id, id)).returning();
+    if (!worker) { res.status(404).json({ error: "Not found" }); return; }
+    res.json(shapeWorker(worker));
+  } catch (error: any) {
+    res.status(400).json({ error: error?.issues?.[0]?.message ?? "Gagal kemaskini pekerja" });
+  }
 });
 
 router.delete("/workers/:id", async (req, res) => {
