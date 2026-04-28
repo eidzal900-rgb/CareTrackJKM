@@ -195,6 +195,10 @@ export default function WorkerDashboard() {
   }, [workerInfo, workerId]);
 
   const handleSetShift = (active: boolean) => {
+    if (!workerId) {
+      toast({ title: "Sesi pekerja tiada — sila log masuk semula", variant: "destructive" });
+      return;
+    }
     setShift.mutate({ id: workerId, data: { active } }, {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetWorkerQueryKey(workerId) });
@@ -204,7 +208,16 @@ export default function WorkerDashboard() {
           title: active ? "Syif bermula — anda kini dalam talian" : "Syif tamat — anda kini luar talian",
         });
       },
-      onError: () => toast({ title: "Gagal kemaskini status syif", variant: "destructive" }),
+      onError: (err: any) => {
+        // eslint-disable-next-line no-console
+        console.error("setShift failed", err);
+        const detail = err?.data?.error ?? err?.message ?? "Sila cuba lagi";
+        toast({
+          title: active ? "Gagal mula syif" : "Gagal tamat syif",
+          description: String(detail),
+          variant: "destructive",
+        });
+      },
     });
   };
   const { data: schedule = [] } = useGetTodaySchedule();
