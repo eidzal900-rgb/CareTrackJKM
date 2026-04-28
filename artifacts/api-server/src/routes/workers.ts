@@ -25,6 +25,7 @@ router.post("/workers", async (req, res) => {
       name: body.name,
       email: body.email,
       phone: body.phone ?? null,
+      gender: body.gender ?? null,
       role: body.role,
     }).returning();
     res.status(201).json(shapeWorker(worker));
@@ -50,6 +51,7 @@ router.patch("/workers/:id", async (req, res) => {
     if (body.name != null) updates.name = body.name;
     if (body.email != null) updates.email = body.email;
     if (body.phone !== undefined) updates.phone = body.phone;
+    if (body.gender !== undefined) updates.gender = body.gender;
     if (body.role != null) updates.role = body.role;
     if (body.isActive != null) updates.isActive = body.isActive;
     const [worker] = await db.update(workersTable).set(updates).where(eq(workersTable.id, id)).returning();

@@ -11,6 +11,7 @@ import {
   Menu,
   X,
   Heart,
+  UserCircle,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -26,10 +27,12 @@ const adminNav: NavItem[] = [
   { href: "/admin/workers", label: "Pekerja", icon: <UserCheck size={18} /> },
   { href: "/admin/clients", label: "Klien", icon: <Users size={18} /> },
   { href: "/admin/logs", label: "Log Penjagaan", icon: <ClipboardList size={18} /> },
+  { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
 ];
 
 const workerNav: NavItem[] = [
   { href: "/worker", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
+  { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
 ];
 
 export default function AppShell({ children }: { children: ReactNode }) {

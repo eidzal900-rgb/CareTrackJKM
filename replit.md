@@ -48,14 +48,25 @@ A full-stack care home management web app (CareTrack) built on a pnpm monorepo. 
 
 ## DB Schema
 
-- `workers` — name, email, phone, role, is_active
+- `workers` — name, email, phone, gender, role, is_active, is_online, shift_started_at
 - `clients` — name, ic_number, dob, gender, diagnosis, room_number, assigned_worker_id, medication_option, notes
 - `care_logs` — client_id, worker_id, activity_type, activity_label, status, notes, logged_at
+- `custom_tasks`, `reports`, `announcements`, `device_control` — additional tables for tasks, reports/complaints, announcements, ESP8266 device control
 
 ## Auth
 
-Simple role-based access (no real authentication). Role stored in localStorage. Admin and Worker roles.
+Simple role-based access (no real authentication). Role stored in `localStorage` under key `caretrack_auth` with shape `{ role, workerId, workerName }`. Supervisors selecting worker role get effective admin role.
 
-## Codegen Note
+## Profile Page
 
-After codegen, manually update `lib/api-zod/src/index.ts` to only export from `./generated/api` (not `./generated/types`) to avoid duplicate export conflicts.
+`/profil` — user-facing profile page (artifacts/care-monitor/src/pages/profile.tsx). Shows logged-in user's worker info (name, email, phone, gender, role, online status) read-only. Linked from sidebar in both adminNav and workerNav. Admin sessions without a workerId show an "Akaun Pentadbir" placeholder.
+
+## Codegen — IMPORTANT TECH DEBT
+
+The OpenAPI spec at `lib/api-spec/openapi.yaml` only defines a subset of the API surface (workers, clients, announcements, device control). The endpoints for `schedules`, `careLogs`, `customTasks`, `reports`, `dashboard`, `worker-clients`, `today-schedule` are implemented in `artifacts/api-server/src/routes/*` but not in the OpenAPI spec — their zod schemas (in `lib/api-zod/src/generated/api.ts`) and react-query hooks (in `lib/api-client-react/src/generated/api.{ts,schemas.ts}`) were hand-edited into the "generated" files.
+
+**Do NOT run `pnpm --filter @workspace/api-spec run codegen` without first backing up these files.** Orval's `clean: true` will wipe the hand-maintained schemas and break the build. If schemas need updating:
+1. Patch the generated files manually (matching existing style), OR
+2. First add the missing endpoint definitions to `openapi.yaml`, then regenerate.
+
+After codegen, `lib/api-zod/src/index.ts` must contain only `export * from "./generated/api";` (orval's zod target does not produce `api.schemas.ts`).

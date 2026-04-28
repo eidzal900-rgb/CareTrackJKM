@@ -11,6 +11,7 @@ import AdminClientDetail from "@/pages/admin/client-detail";
 import AdminLogs from "@/pages/admin/logs";
 import WorkerDashboard from "@/pages/worker/dashboard";
 import WorkerClientDetail from "@/pages/worker/client-detail";
+import ProfilePage from "@/pages/profile";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,6 +33,7 @@ function Router() {
       <Route path="/admin/logs" component={AdminLogs} />
       <Route path="/worker" component={WorkerDashboard} />
       <Route path="/worker/clients/:id" component={WorkerClientDetail} />
+      <Route path="/profil" component={ProfilePage} />
       <Route component={NotFound} />
     </Switch>
   );

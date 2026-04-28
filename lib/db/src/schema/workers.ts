@@ -7,6 +7,7 @@ export const workersTable = pgTable("workers", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   phone: text("phone"),
+  gender: text("gender"),
   role: text("role").notNull().default("worker"),
   isActive: boolean("is_active").notNull().default(true),
   isOnline: boolean("is_online").notNull().default(false),

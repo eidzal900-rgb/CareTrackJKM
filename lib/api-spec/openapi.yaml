@@ -398,6 +398,8 @@ components:
           type: string
         phone:
           type: ["string", "null"]
+        gender:
+          type: ["string", "null"]
         role:
           type: string
         isActive:
@@ -426,6 +428,8 @@ components:
           type: string
         phone:
           type: ["string", "null"]
+        gender:
+          type: ["string", "null"]
         role:
           type: string
       required:
@@ -441,6 +445,8 @@ components:
         email:
           type: ["string", "null"]
         phone:
+          type: ["string", "null"]
+        gender:
           type: ["string", "null"]
         role:
           type: ["string", "null"]

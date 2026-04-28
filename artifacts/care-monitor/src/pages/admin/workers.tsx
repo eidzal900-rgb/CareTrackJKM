@@ -17,10 +17,11 @@ interface WorkerForm {
   name: string;
   email: string;
   phone: string;
+  gender: string;
   role: "worker" | "nurse" | "supervisor";
 }
 
-const emptyForm: WorkerForm = { name: "", email: "", phone: "", role: "worker" };
+const emptyForm: WorkerForm = { name: "", email: "", phone: "", gender: "", role: "worker" };
 
 export default function AdminWorkers() {
   const auth = getAuth();
@@ -50,7 +51,7 @@ export default function AdminWorkers() {
 
   const openEdit = (w: typeof workers[0]) => {
     setEditId(w.id);
-    setForm({ name: w.name, email: w.email, phone: w.phone ?? "", role: w.role });
+    setForm({ name: w.name, email: w.email, phone: w.phone ?? "", gender: w.gender ?? "", role: w.role as WorkerForm["role"] });
     setShowModal(true);
   };
 
@@ -63,7 +64,7 @@ export default function AdminWorkers() {
     }
     if (editId != null) {
       updateWorker.mutate(
-        { id: editId, data: { name: form.name, email: form.email, phone: form.phone || null, role: form.role } },
+        { id: editId, data: { name: form.name, email: form.email, phone: form.phone || null, gender: form.gender || null, role: form.role } },
         {
           onSuccess: () => { invalidate(); setShowModal(false); toast({ title: "Pekerja dikemaskini" }); },
           onError: (error: any) => toast({ title: error?.message ?? "Gagal kemaskini", variant: "destructive" }),
@@ -71,7 +72,7 @@ export default function AdminWorkers() {
       );
     } else {
       createWorker.mutate(
-        { data: { name: form.name, email: form.email, phone: form.phone || null, role: form.role } },
+        { data: { name: form.name, email: form.email, phone: form.phone || null, gender: form.gender || null, role: form.role } },
         {
           onSuccess: () => { invalidate(); setShowModal(false); toast({ title: "Pekerja ditambah" }); },
           onError: (error: any) => toast({ title: error?.message ?? "Gagal tambah", variant: "destructive" }),
@@ -209,10 +210,22 @@ export default function AdminWorkers() {
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium mb-1.5">Jantina</label>
+                  <select
+                    value={form.gender}
+                    onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="">-- Pilih jantina --</option>
+                    <option value="lelaki">Lelaki</option>
+                    <option value="perempuan">Perempuan</option>
+                  </select>
+                </div>
+                <div>
                   <label className="block text-sm font-medium mb-1.5">Peranan</label>
                   <select
                     value={form.role}
-                    onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
+                    onChange={e => setForm(f => ({ ...f, role: e.target.value as WorkerForm["role"] }))}
                     className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
                   >
                     <option value="worker">Pekerja Penjagaan</option>

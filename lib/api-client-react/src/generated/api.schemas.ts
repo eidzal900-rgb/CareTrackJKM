@@ -15,6 +15,8 @@ export interface Worker {
   email: string;
   /** @nullable */
   phone?: string | null;
+  /** @nullable */
+  gender?: string | null;
   role: string;
   isActive: boolean;
   isOnline: boolean;
@@ -28,6 +30,8 @@ export interface CreateWorkerBody {
   email: string;
   /** @nullable */
   phone?: string | null;
+  /** @nullable */
+  gender?: string | null;
   role: string;
 }
 
@@ -38,6 +42,8 @@ export interface UpdateWorkerBody {
   email?: string | null;
   /** @nullable */
   phone?: string | null;
+  /** @nullable */
+  gender?: string | null;
   /** @nullable */
   role?: string | null;
   /** @nullable */

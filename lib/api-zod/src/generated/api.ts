@@ -23,6 +23,7 @@ export const GetWorkersResponseItem = zod.object({
   name: zod.string(),
   email: zod.string(),
   phone: zod.string().nullish(),
+  gender: zod.string().nullish(),
   role: zod.string(),
   isActive: zod.boolean(),
   isOnline: zod.boolean(),
@@ -38,6 +39,7 @@ export const CreateWorkerBody = zod.object({
   name: zod.string(),
   email: zod.string(),
   phone: zod.string().nullish(),
+  gender: zod.string().nullish(),
   role: zod.string(),
 });
 
@@ -53,6 +55,7 @@ export const GetWorkerResponse = zod.object({
   name: zod.string(),
   email: zod.string(),
   phone: zod.string().nullish(),
+  gender: zod.string().nullish(),
   role: zod.string(),
   isActive: zod.boolean(),
   isOnline: zod.boolean(),
@@ -71,6 +74,7 @@ export const UpdateWorkerBody = zod.object({
   name: zod.string().nullish(),
   email: zod.string().nullish(),
   phone: zod.string().nullish(),
+  gender: zod.string().nullish(),
   role: zod.string().nullish(),
   isActive: zod.boolean().nullish(),
 });
@@ -80,6 +84,7 @@ export const UpdateWorkerResponse = zod.object({
   name: zod.string(),
   email: zod.string(),
   phone: zod.string().nullish(),
+  gender: zod.string().nullish(),
   role: zod.string(),
   isActive: zod.boolean(),
   isOnline: zod.boolean(),
@@ -110,6 +115,7 @@ export const SetWorkerShiftResponse = zod.object({
   name: zod.string(),
   email: zod.string(),
   phone: zod.string().nullish(),
+  gender: zod.string().nullish(),
   role: zod.string(),
   isActive: zod.boolean(),
   isOnline: zod.boolean(),
