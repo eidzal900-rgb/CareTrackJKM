@@ -28,7 +28,6 @@ async function pickWorkerByLoad(role: string, gender: string | null = null): Pro
   const counts = new Map<number, number>();
   for (const w of candidates) counts.set(w.id, 0);
   for (const c of allClients) {
-    if (gender && c.gender !== gender) continue;
     if (role === "nurse" && c.assignedNurseId && counts.has(c.assignedNurseId)) {
       counts.set(c.assignedNurseId, counts.get(c.assignedNurseId)! + 1);
     } else if (role !== "nurse" && c.assignedWorkerId && counts.has(c.assignedWorkerId)) {
@@ -56,9 +55,8 @@ router.post("/clients", async (req, res) => {
   let assignedNurseId = body.assignedNurseId ?? null;
 
   if (body.autoAssign) {
-    const gender = body.gender ?? null;
-    if (!assignedWorkerId) assignedWorkerId = await pickWorkerByLoad("worker", gender);
-    if (!assignedNurseId) assignedNurseId = await pickWorkerByLoad("nurse", gender);
+    if (!assignedWorkerId) assignedWorkerId = await pickWorkerByLoad("worker");
+    if (!assignedNurseId) assignedNurseId = await pickWorkerByLoad("nurse");
   }
 
   const [client] = await db.insert(clientsTable).values({
