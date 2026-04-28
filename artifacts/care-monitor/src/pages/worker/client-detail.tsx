@@ -49,10 +49,12 @@ export default function WorkerClientDetail() {
   const [logModal, setLogModal] = useState<{
     activityType: string;
     activityLabel: string;
+    applyAll?: boolean;
   } | null>(null);
   const [logForm, setLogForm] = useState({ status: "completed", notes: "" });
 
   const clientSchedule = schedule.filter(s => s.clientId === clientId);
+  const remainingActivities = clientSchedule.filter(entry => !logs.some(l => l.activityLabel === entry.activityLabel));
 
   const isLogged = (activityLabel: string) =>
     logs.some(l => l.activityLabel === activityLabel);
@@ -62,28 +64,41 @@ export default function WorkerClientDetail() {
 
   const handleLogActivity = () => {
     if (!logModal) return;
-    createLog.mutate(
-      {
-        id: clientId,
-        data: {
-          workerId: auth?.workerId ?? null,
-          activityType: logModal.activityType,
-          activityLabel: logModal.activityLabel,
-          status: logForm.status,
-          notes: logForm.notes || null,
+    const targetEntries = logModal.applyAll ? remainingActivities : [logModal];
+    if (targetEntries.length === 0) return;
+
+    const createNext = (index: number) => {
+      const entry = targetEntries[index];
+      if (!entry) return;
+      createLog.mutate(
+        {
+          id: clientId,
+          data: {
+            workerId: auth?.workerId ?? null,
+            activityType: entry.activityType,
+            activityLabel: entry.activityLabel,
+            status: logForm.status,
+            notes: logForm.notes || null,
+          },
         },
-      },
-      {
-        onSuccess: () => {
-          qc.invalidateQueries({ queryKey: getGetClientLogsQueryKey(clientId, { date: todayStr }) });
-          qc.invalidateQueries({ queryKey: getGetTodayScheduleQueryKey() });
-          setLogModal(null);
-          setLogForm({ status: "completed", notes: "" });
-          toast({ title: "Aktiviti direkod" });
-        },
-        onError: () => toast({ title: "Gagal merekod", variant: "destructive" }),
-      }
-    );
+        {
+          onSuccess: () => {
+            if (index + 1 < targetEntries.length) {
+              createNext(index + 1);
+              return;
+            }
+            qc.invalidateQueries({ queryKey: getGetClientLogsQueryKey(clientId, { date: todayStr }) });
+            qc.invalidateQueries({ queryKey: getGetTodayScheduleQueryKey() });
+            setLogModal(null);
+            setLogForm({ status: "completed", notes: "" });
+            toast({ title: logModal.applyAll ? "Semua aktiviti direkod" : "Aktiviti direkod" });
+          },
+          onError: () => toast({ title: "Gagal merekod", variant: "destructive" }),
+        }
+      );
+    };
+
+    createNext(0);
   };
 
   if (isLoading) {
@@ -237,6 +252,13 @@ export default function WorkerClientDetail() {
                   Simpan
                 </button>
               </div>
+              <button
+                onClick={() => setLogModal(m => m ? { ...m, applyAll: true } : m)}
+                disabled={createLog.isPending}
+                className="mt-3 w-full border border-primary text-primary rounded-lg py-2.5 text-sm font-medium hover:bg-primary/5 disabled:opacity-50 transition-colors"
+              >
+                Semua
+              </button>
             </div>
           </div>
         )}
