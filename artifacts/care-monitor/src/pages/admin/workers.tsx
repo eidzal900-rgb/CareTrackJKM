@@ -137,7 +137,9 @@ export default function AdminWorkers() {
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${w.isActive ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>
                         {w.isActive ? "Aktif" : "Tidak aktif"}
                       </span>
-                      <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full capitalize">{w.role}</span>
+                      <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full capitalize">
+                        {w.role === "supervisor" ? "Penyelia" : w.role === "nurse" ? "Jururawat" : "Pekerja"}
+                      </span>
                     </div>
                     <div className="flex items-center gap-4 mt-1">
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">
