@@ -19,7 +19,7 @@ async function getWorkerMap() {
   return new Map(workers.map(w => [w.id, { name: w.name, role: w.role }]));
 }
 
-async function pickWorkerByLoad(role: string): Promise<number | null> {
+async function pickWorkerByLoad(role: string, gender: string | null = null): Promise<number | null> {
   const candidates = await db.select().from(workersTable)
     .where(and(eq(workersTable.role, role), eq(workersTable.isActive, true)));
   if (candidates.length === 0) return null;
@@ -28,6 +28,7 @@ async function pickWorkerByLoad(role: string): Promise<number | null> {
   const counts = new Map<number, number>();
   for (const w of candidates) counts.set(w.id, 0);
   for (const c of allClients) {
+    if (gender && c.gender !== gender) continue;
     if (role === "nurse" && c.assignedNurseId && counts.has(c.assignedNurseId)) {
       counts.set(c.assignedNurseId, counts.get(c.assignedNurseId)! + 1);
     } else if (role !== "nurse" && c.assignedWorkerId && counts.has(c.assignedWorkerId)) {
@@ -55,8 +56,9 @@ router.post("/clients", async (req, res) => {
   let assignedNurseId = body.assignedNurseId ?? null;
 
   if (body.autoAssign) {
-    if (!assignedWorkerId) assignedWorkerId = await pickWorkerByLoad("worker");
-    if (!assignedNurseId) assignedNurseId = await pickWorkerByLoad("nurse");
+    const gender = body.gender ?? null;
+    if (!assignedWorkerId) assignedWorkerId = await pickWorkerByLoad("worker", gender);
+    if (!assignedNurseId) assignedNurseId = await pickWorkerByLoad("nurse", gender);
   }
 
   const [client] = await db.insert(clientsTable).values({
@@ -120,8 +122,8 @@ router.post("/clients/:id/auto-assign", async (req, res) => {
   const [existing] = await db.select().from(clientsTable).where(eq(clientsTable.id, id));
   if (!existing) { res.status(404).json({ error: "Not found" }); return; }
 
-  const workerId = await pickWorkerByLoad("worker");
-  const nurseId = await pickWorkerByLoad("nurse");
+  const workerId = await pickWorkerByLoad("worker", existing.gender);
+  const nurseId = await pickWorkerByLoad("nurse", existing.gender);
 
   const [client] = await db.update(clientsTable).set({
     assignedWorkerId: workerId,

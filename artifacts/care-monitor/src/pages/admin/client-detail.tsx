@@ -259,8 +259,8 @@ export default function AdminClientDetail() {
                 { label: "Jantina", value: client.gender ? (client.gender === "lelaki" ? "Lelaki" : "Perempuan") : null },
                 { label: "Nombor Bilik", value: client.roomNumber },
                 { label: "Diagnosis", value: client.diagnosis },
-                { label: "Pekerja Penjagaan", value: client.assignedWorkerName },
-                { label: "Jururawat (Ubatan)", value: client.assignedNurseName, icon: <Stethoscope size={13} className="text-purple-600" /> },
+                { label: "Pekerja Penjagaan", value: client.assignedWorkerName ?? "Ikut jantina jika belum ditetapkan" },
+                { label: "Jururawat (Ubatan)", value: client.assignedNurseName ?? "Ikut jantina jika belum ditetapkan", icon: <Stethoscope size={13} className="text-purple-600" /> },
                 { label: "Jadual Ubatan", value: medOptions.find(m => m.value === client.medicationOption)?.label },
               ].map(item => (
                 <div key={item.label}>
