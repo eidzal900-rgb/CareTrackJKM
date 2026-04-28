@@ -60,7 +60,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div>
           <p className="font-semibold text-sidebar-foreground text-sm leading-tight">CareTrack</p>
-          <p className="text-xs text-muted-foreground capitalize">{auth.role === "admin" ? "Pentadbir" : `Pekerja${auth.workerName ? ` — ${auth.workerName}` : ""}`}</p>
+          <p className="text-xs text-muted-foreground capitalize">
+            {auth.role === "admin"
+              ? (auth.unit ? `Pentadbir — ${auth.unit}` : "Pentadbir")
+              : `Pekerja${auth.workerName ? ` — ${auth.workerName}` : ""}`}
+          </p>
         </div>
       </div>
       <nav className="flex-1 px-3 py-4 space-y-1">

@@ -7,10 +7,11 @@ interface AuthState {
   role: Role;
   workerId: number | null;
   workerData: Worker | null;
+  unit: string | null;
 }
 
 interface AuthContextType extends AuthState {
-  login: (role: Role, workerId?: number, workerData?: Worker) => void;
+  login: (role: Role, workerId?: number, workerData?: Worker, unit?: string | null) => void;
   logout: () => void;
   isInitialized: boolean;
 }
@@ -22,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     role: null,
     workerId: null,
     workerData: null,
+    unit: null,
   });
   const [isInitialized, setIsInitialized] = useState(false);
 
@@ -30,11 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const storedRole = localStorage.getItem("caretrack_role") as Role;
       const storedWorkerId = localStorage.getItem("caretrack_workerId");
       const storedWorkerData = localStorage.getItem("caretrack_workerData");
+      const storedUnit = localStorage.getItem("caretrack_unit");
 
       setState({
         role: storedRole || null,
         workerId: storedWorkerId ? parseInt(storedWorkerId, 10) : null,
         workerData: storedWorkerData ? JSON.parse(storedWorkerData) : null,
+        unit: storedUnit || null,
       });
     } catch (e) {
       console.error("Failed to restore auth state", e);
@@ -43,8 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = (role: Role, workerId?: number, workerData?: Worker) => {
-    setState({ role, workerId: workerId || null, workerData: workerData || null });
+  const login = (role: Role, workerId?: number, workerData?: Worker, unit?: string | null) => {
+    setState({ role, workerId: workerId || null, workerData: workerData || null, unit: unit || null });
     if (role) localStorage.setItem("caretrack_role", role);
     else localStorage.removeItem("caretrack_role");
 
@@ -53,13 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (workerData) localStorage.setItem("caretrack_workerData", JSON.stringify(workerData));
     else localStorage.removeItem("caretrack_workerData");
+
+    if (unit) localStorage.setItem("caretrack_unit", unit);
+    else localStorage.removeItem("caretrack_unit");
   };
 
   const logout = () => {
-    setState({ role: null, workerId: null, workerData: null });
+    setState({ role: null, workerId: null, workerData: null, unit: null });
     localStorage.removeItem("caretrack_role");
     localStorage.removeItem("caretrack_workerId");
     localStorage.removeItem("caretrack_workerData");
+    localStorage.removeItem("caretrack_unit");
   };
 
   return (

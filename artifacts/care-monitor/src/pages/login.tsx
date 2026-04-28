@@ -8,6 +8,7 @@ export default function LoginPage() {
   const [, navigate] = useLocation();
   const [selectedRole, setSelectedRole] = useState<"admin" | "worker" | null>(null);
   const [selectedWorkerId, setSelectedWorkerId] = useState<number | null>(null);
+  const [selectedUnit, setSelectedUnit] = useState<string | null>(null);
 
   const { data: workers = [], isLoading } = useGetWorkers();
   const activeWorkers = workers.filter(w => w.isActive);
@@ -16,13 +17,14 @@ export default function LoginPage() {
     if (!selectedRole) return;
     if (selectedRole === "worker" && !selectedWorkerId) return;
     const worker = activeWorkers.find(w => w.id === selectedWorkerId);
-    // Supervisor workers get full admin access
-    const effectiveRole: "admin" | "worker" =
-      selectedRole === "worker" && worker?.role === "supervisor" ? "admin" : selectedRole;
+    const supervisorUnits = new Set(["unit kesihatan", "unit fisioterapi", "unit kebajikan", "unit heip"]);
+    const isSupervisorUnit = selectedRole === "worker" && !!selectedUnit && supervisorUnits.has(selectedUnit.toLowerCase());
+    const effectiveRole: "admin" | "worker" = selectedRole === "worker" && (worker?.role === "supervisor" || isSupervisorUnit) ? "admin" : selectedRole;
     setAuth({
       role: effectiveRole,
       workerId: selectedRole === "worker" ? selectedWorkerId : null,
       workerName: selectedRole === "worker" && worker ? worker.name : null,
+      unit: selectedRole === "worker" ? selectedUnit : null,
     });
     navigate(effectiveRole === "admin" ? "/" : "/worker");
   };
@@ -70,6 +72,23 @@ export default function LoginPage() {
               <span className="text-xs text-muted-foreground text-center">Kakitangan penjagaan</span>
             </button>
           </div>
+
+          {selectedRole === "worker" && (
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-foreground mb-2">Unit</label>
+              <select
+                value={selectedUnit ?? ""}
+                onChange={(e) => setSelectedUnit(e.target.value || null)}
+                className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">-- Pilih unit --</option>
+                <option value="Unit Kesihatan">Unit Kesihatan</option>
+                <option value="Unit Fisioterapi">Unit Fisioterapi</option>
+                <option value="Unit Kebajikan">Unit Kebajikan</option>
+                <option value="Unit HEIP">Unit HEIP</option>
+              </select>
+            </div>
+          )}
 
           {selectedRole === "worker" && (
             <div className="mb-6">
