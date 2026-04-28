@@ -29,6 +29,7 @@ const router = Router();
 router.get("/dashboard/summary", async (_req, res) => {
   const allClients = await db.select().from(clientsTable);
   const allWorkers = await db.select().from(workersTable);
+  const onlineWorkers = allWorkers.filter(w => w.isActive && w.isOnline);
 
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -45,7 +46,8 @@ router.get("/dashboard/summary", async (_req, res) => {
     totalClients: allClients.length,
     activeClients: allClients.filter(c => c.isActive).length,
     totalWorkers: allWorkers.length,
-    activeWorkers: allWorkers.filter(w => w.isActive).length,
+    activeWorkers: onlineWorkers.length,
+    totalActiveWorkers: allWorkers.filter(w => w.isActive).length,
     logsToday: todayLogs.length,
     completedToday,
     pendingToday,
