@@ -169,7 +169,7 @@ export default function AdminDashboard() {
   const completedLogs = recentLogs.filter(l => l.status === "completed");
   const missedLogs = recentLogs.filter(l => l.status === "missed");
   const activeClients = allClients.filter(c => c.isActive !== false);
-  const activeWorkers = allWorkers.filter(w => w.isActive !== false);
+  const activeWorkers = allWorkers.filter(w => w.isActive !== false && w.isOnline);
   const openReports = reports.filter(r => r.status === "open");
 
   const stats = [
@@ -219,7 +219,7 @@ export default function AdminDashboard() {
       case "workers":
         return (
           <>
-            <DialogHeader><DialogTitle>Senarai Pekerja Aktif ({activeWorkers.length})</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Senarai Pekerja Online ({activeWorkers.length})</DialogTitle></DialogHeader>
             <div className="divide-y divide-border max-h-80 overflow-y-auto">
               {activeWorkers.map(w => (
                 <div key={w.id} className="flex items-center gap-3 py-3 px-1">
@@ -231,7 +231,7 @@ export default function AdminDashboard() {
                     <p className="text-xs text-muted-foreground">{w.email ?? w.phone ?? ""}</p>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full ${w.role === "nurse" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
-                    {w.role === "nurse" ? "Jururawat" : "Pekerja"}
+                    {w.role === "nurse" ? "Jururawat" : "Sedang Syif"}
                   </span>
                 </div>
               ))}
