@@ -24,7 +24,7 @@ import {
   AlertTriangle, MessageSquare, Pencil, Trash2, Power, Circle, Megaphone,
 } from "lucide-react";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 
 function StatusBadge({ status }: { status: string }) {
@@ -281,6 +281,30 @@ export default function WorkerDashboard() {
 
   return (
     <AppShell>
+      <Dialog open={shiftPrompt} onOpenChange={(open) => !open && setShiftPrompt(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Masuk syif sekarang?</DialogTitle>
+            <DialogDescription>
+              Adakah anda mahu mula syif sekarang? Jika ya, status anda akan dipaparkan sebagai online.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              onClick={() => setShiftPrompt(false)}
+              className="px-4 py-2 rounded-lg border border-border text-sm font-medium hover:bg-muted"
+            >
+              Tidak
+            </button>
+            <button
+              onClick={() => handleSetShift(true)}
+              className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
+            >
+              Ya, masuk syif
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <div className="p-6 max-w-4xl mx-auto">
         <div className="mb-6 flex items-start justify-between gap-3 flex-wrap">
           <div>
