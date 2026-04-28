@@ -231,7 +231,7 @@ export default function AdminDashboard() {
                     <p className="text-xs text-muted-foreground">{w.email ?? w.phone ?? ""}</p>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full ${w.role === "nurse" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
-                    {w.role === "nurse" ? "Jururawat" : "Sedang Syif"}
+                    {w.role === "nurse" ? "Nurse" : "Worker"}
                   </span>
                 </div>
               ))}
