@@ -1,12 +1,14 @@
 import app from "./app";
+import deviceRoute from "./routes/device";
 import { logger } from "./lib/logger";
 
-const rawPort = process.env["PORT"];
+// register routes
+app.use("/api/device", deviceRoute);
+
+const rawPort = process.env.PORT;
 
 if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
+  throw new Error("PORT environment variable is required but was not provided.");
 }
 
 const port = Number(rawPort);
