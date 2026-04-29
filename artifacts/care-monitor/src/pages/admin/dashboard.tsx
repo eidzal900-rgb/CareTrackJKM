@@ -1,7 +1,6 @@
-import { initializeApp } from "firebase/app";
-import { getDatabase, ref, set, onValue } from "firebase/database";
 import { useEffect, useState } from "react";
-import { useLocation, Link } from "wouter";import { getAuth } from "@/lib/auth";
+import { useLocation, Link } from "wouter";
+import { getAuth } from "@/lib/auth";
 import AppShell from "@/components/layout/AppShell";
 import {
   useGetDashboardSummary,
