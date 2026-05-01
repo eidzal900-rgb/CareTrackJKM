@@ -229,11 +229,12 @@ export default function WorkerDashboard() {
   const updateReport = useUpdateReport();
   const deleteReport = useDeleteReport();
 
-  // Only show schedule entries assigned to this worker (or to clients they manage if no specific assignment)
+  // Show schedule entries assigned to this worker, plus any unassigned tasks
+  // (clients without an assigned worker/nurse are picked up by everyone).
   const mySchedule = schedule.filter(s =>
     s.status === "pending" && (
       s.assignedWorkerId === workerId ||
-      (s.assignedWorkerId == null && clients.some(c => c.id === s.clientId))
+      s.assignedWorkerId == null
     )
   );
 
