@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, workersTable, clientsTable } from "@workspace/db";
-import { eq, or, and, isNull } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
 
 const router = Router();
@@ -88,24 +88,27 @@ router.patch("/workers/:id/shift", async (req, res) => {
 router.get("/workers/:id/clients", async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
-  // Verify the worker exists before returning any client data — prevents leaking
-  // unassigned-client info via arbitrary numeric IDs.
-  const worker = await db.select().from(workersTable).where(eq(workersTable.id, id)).limit(1);
-  if (worker.length === 0) { res.status(404).json({ error: "Worker not found" }); return; }
-  // Include active clients assigned to this worker/nurse, AND any active clients
-  // with no worker AND no nurse assignment (visible to everyone so anyone can pick
-  // up the work).
-  const clients = await db.select().from(clientsTable)
-    .where(
-      and(
-        eq(clientsTable.isActive, true),
-        or(
-          eq(clientsTable.assignedWorkerId, id),
-          eq(clientsTable.assignedNurseId, id),
-          and(isNull(clientsTable.assignedWorkerId), isNull(clientsTable.assignedNurseId)),
-        ),
-      ),
-    );
+  const workerRow = await db.select().from(workersTable).where(eq(workersTable.id, id)).limit(1);
+  if (workerRow.length === 0) { res.status(404).json({ error: "Worker not found" }); return; }
+  const worker = workerRow[0];
+
+  // Visibility rules:
+  //  - Off-shift staff see no clients (their care list is cleared on shift end).
+  //  - Workers (role=worker) see active clients matching their gender.
+  //  - Nurses (role=nurse) see all active clients regardless of gender.
+  //  - Other roles (e.g. supervisor) use admin pages, not this list.
+  if (!worker.isOnline) { res.json([]); return; }
+
+  const conditions = [eq(clientsTable.isActive, true)];
+  if (worker.role === "worker") {
+    if (!worker.gender) { res.json([]); return; }
+    conditions.push(eq(clientsTable.gender, worker.gender));
+  } else if (worker.role !== "nurse") {
+    res.json([]);
+    return;
+  }
+
+  const clients = await db.select().from(clientsTable).where(and(...conditions));
   const workers = await db.select().from(workersTable);
   const workerMap = new Map(workers.map(w => [w.id, w.name]));
   res.json(clients.map(c => ({

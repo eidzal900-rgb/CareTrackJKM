@@ -16,6 +16,7 @@ import {
   getGetReportsQueryKey,
   getGetWorkerQueryKey,
   getGetAnnouncementsQueryKey,
+  getGetTodayScheduleQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -138,9 +139,17 @@ export default function WorkerDashboard() {
     }
   }, []);
 
-  // Poll task alerts for this worker every 20s; only fire when worker is on shift
+  // Poll task alerts only while the worker is on shift. When off shift we stop
+  // polling entirely, clear any visible alerts, and reset the seen-set so they'll
+  // re-arrive cleanly on the next shift. Announcements use a separate channel
+  // and continue to work regardless of shift state.
   useEffect(() => {
     if (!workerId) return;
+    if (!workerInfo?.isOnline) {
+      setActiveAlerts([]);
+      seenAlertIds.current.clear();
+      return;
+    }
     let cancelled = false;
     const load = async () => {
       try {
@@ -149,7 +158,6 @@ export default function WorkerDashboard() {
         const list = (await res.json()) as TaskAlert[];
         if (cancelled) return;
         setActiveAlerts(list);
-        if (!workerInfo?.isOnline) return; // only notify when on shift
         for (const a of list) {
           if (seenAlertIds.current.has(a.id)) continue;
           seenAlertIds.current.add(a.id);
@@ -202,6 +210,10 @@ export default function WorkerDashboard() {
     setShift.mutate({ id: workerId, data: { active } }, {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetWorkerQueryKey(workerId) });
+        // Re-fetch the worker's client and schedule lists since shift state
+        // gates visibility (off shift → empty list).
+        qc.invalidateQueries({ queryKey: getGetWorkerClientsQueryKey(workerId) });
+        qc.invalidateQueries({ queryKey: getGetTodayScheduleQueryKey() });
         setShiftPrompt(false);
         setEndShiftConfirm(false);
         toast({
@@ -229,14 +241,18 @@ export default function WorkerDashboard() {
   const updateReport = useUpdateReport();
   const deleteReport = useDeleteReport();
 
-  // Show schedule entries assigned to this worker, plus any unassigned tasks
-  // (clients without an assigned worker/nurse are picked up by everyone).
-  const mySchedule = schedule.filter(s =>
-    s.status === "pending" && (
-      s.assignedWorkerId === workerId ||
-      s.assignedWorkerId == null
-    )
-  );
+  // Schedule visibility follows the same rules as "Klien Diuruskan":
+  //  - When off shift: empty list (clients are cleared from your dashboard).
+  //  - When on shift: tasks for any client visible to you (gender match for
+  //    workers, all clients for nurses).
+  const myClientIds = new Set(clients.map(c => c.id));
+  const mySchedule = workerInfo?.isOnline
+    ? schedule.filter(s =>
+        s.status === "pending" &&
+        s.clientId != null &&
+        myClientIds.has(s.clientId)
+      )
+    : [];
 
   const now = new Date();
   const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
