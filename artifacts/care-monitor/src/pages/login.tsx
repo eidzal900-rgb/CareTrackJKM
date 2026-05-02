@@ -99,7 +99,16 @@ export default function LoginPage() {
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground mt-1.5">Kata laluan asal: <span className="font-mono font-semibold">1111</span></p>
+              <div className="flex items-center justify-between mt-1.5">
+                <p className="text-xs text-muted-foreground">Kata laluan asal: <span className="font-mono font-semibold">1111</span></p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/lupa-katalaluan")}
+                  className="text-xs text-[#54b620] font-semibold hover:underline"
+                >
+                  Lupa kata laluan?
+                </button>
+              </div>
             </div>
           </div>
 

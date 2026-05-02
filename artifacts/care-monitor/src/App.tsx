@@ -22,6 +22,7 @@ import WorkerDashboard from "@/pages/worker/dashboard";
 import WorkerClientDetail from "@/pages/worker/client-detail";
 import ProfilePage from "@/pages/profile";
 import ChangePasswordPage from "@/pages/change-password";
+import ForgotPasswordPage from "@/pages/forgot-password";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -120,6 +121,7 @@ function ClerkRoutedApp() {
         <Route path="/worker/clients/:id" component={WorkerClientDetail} />
         <Route path="/profil" component={ProfilePage} />
         <Route path="/tukar-katalaluan" component={ChangePasswordPage} />
+        <Route path="/lupa-katalaluan" component={ForgotPasswordPage} />
         <Route component={NotFound} />
       </Switch>
     </ClerkProvider>

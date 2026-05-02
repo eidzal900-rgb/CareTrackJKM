@@ -133,6 +133,85 @@ router.post("/auth/change-password", async (req, res) => {
   res.json({ success: true });
 });
 
+// Public password recovery: verify username + phone match an active worker, then
+// reset their password back to the system default ("1111"). The user is then
+// expected to log in with 1111 and change their password via /tukar-katalaluan.
+// Returns a generic error on any failure to avoid leaking which field is wrong.
+//
+// Hardening:
+//  - Excludes admin & supervisor (admin-equivalent) accounts; they must contact
+//    a system administrator for a manual reset.
+//  - In-memory rate limit per IP and per username (5 attempts / 15 min) to slow
+//    online phone-number brute force.
+
+const FORGOT_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
+const FORGOT_PASSWORD_MAX_ATTEMPTS = 5;
+const forgotPasswordAttempts = new Map<string, number[]>();
+function recordAndCheckLimit(key: string): boolean {
+  const now = Date.now();
+  const recent = (forgotPasswordAttempts.get(key) ?? []).filter((t) => now - t < FORGOT_PASSWORD_WINDOW_MS);
+  recent.push(now);
+  forgotPasswordAttempts.set(key, recent);
+  return recent.length <= FORGOT_PASSWORD_MAX_ATTEMPTS;
+}
+
+function normalisePhone(p: string): string {
+  const digits = p.replace(/\D/g, "");
+  if (digits.startsWith("60")) return digits.slice(2);
+  if (digits.startsWith("0")) return digits.slice(1);
+  return digits;
+}
+
+router.post("/auth/forgot-password", async (req, res) => {
+  const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase() : "";
+  const phone = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
+  if (!username || !phone) {
+    res.status(400).json({ error: "Nama pengguna dan nombor telefon diperlukan" });
+    return;
+  }
+
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").toString();
+  const ipOk = recordAndCheckLimit(`ip:${ip}`);
+  const userOk = recordAndCheckLimit(`u:${username}`);
+  if (!ipOk || !userOk) {
+    res.status(429).json({ error: "Terlalu banyak cubaan. Sila cuba semula selepas 15 minit." });
+    return;
+  }
+
+  const inputPhone = normalisePhone(phone);
+  if (!inputPhone) {
+    res.status(400).json({ error: "Nombor telefon tidak sah" });
+    return;
+  }
+
+  const workerRows = await db.select().from(workersTable).where(eq(workersTable.username, username)).limit(1);
+  const worker = workerRows[0];
+  const genericError = "Maklumat tidak padan. Sila hubungi pentadbir jika anda terlupa.";
+  if (!worker || !worker.isActive || !worker.phone) {
+    res.status(404).json({ error: genericError });
+    return;
+  }
+  // Privileged roles cannot be reset via the public phone flow. Supervisors are
+  // treated as admin-equivalent at login, so they must request a manual reset.
+  if (worker.role !== "worker") {
+    res.status(404).json({ error: genericError });
+    return;
+  }
+  if (normalisePhone(worker.phone) !== inputPhone) {
+    res.status(404).json({ error: genericError });
+    return;
+  }
+
+  const newHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
+  await db.update(workersTable).set({ passwordHash: newHash }).where(eq(workersTable.id, worker.id));
+  res.json({
+    success: true,
+    username: worker.username,
+    workerName: worker.name,
+    tempPassword: DEFAULT_PASSWORD,
+  });
+});
+
 // Public self-registration via institution code. Anyone with the link can register.
 router.post("/auth/register", async (req, res) => {
   const code = typeof req.body?.institutionCode === "string" ? req.body.institutionCode.trim().toLowerCase() : "";

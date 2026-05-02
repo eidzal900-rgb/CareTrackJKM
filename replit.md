@@ -72,6 +72,15 @@ Username + password authentication backed by bcrypt. Session stored in `localSto
 
 **Change password page:** `/tukar-katalaluan` (linked in sidebar). After successful change, clears auth and redirects to `/login`.
 
+**Forgot password (phone-based recovery):** `/lupa-katalaluan` page reachable from a "Lupa kata laluan?" link beside the password field on `/login`.
+
+- User enters their **username + registered phone number**. Backend `POST /api/auth/forgot-password` looks up the worker by username, normalises both phone numbers (digits only, drops leading `0` and `60` country code), and if they match, resets the worker's password to the system default `1111` (same as new-worker default).
+- On success, the page shows the worker's username + the temporary password (`1111`) and tells them to log in with it and change via `/tukar-katalaluan`.
+- On any failure (wrong username, wrong phone, no phone on file, inactive worker) the endpoint returns a **single generic error** to avoid leaking which field was wrong.
+- Admin (`admin_credentials`) AND any worker with `role !== "worker"` (e.g. `supervisor`, which is admin-equivalent at login) are intentionally NOT eligible for this flow — they must contact a system administrator for a manual reset. The endpoint returns the same generic 404 for these accounts so it doesn't leak which usernames are privileged.
+- Brute-force protection: in-memory rate limit per IP and per username, capped at **5 attempts per 15 minutes** (resets on server restart). Limit applies to all attempts regardless of outcome. Returns 429 with a Malay message when exceeded.
+- Threat model note: this trusts that knowing username + phone is sufficient proof of identity for non-privileged worker accounts, which is reasonable for a small care-home setting where staff phones are private. Not suitable for public-internet apps without SMS OTP.
+
 **Google login (hybrid via Clerk):** Real Google OAuth wired through Clerk. Coexists with username/password — does not replace it.
 
 - `POST /api/auth/clerk-bridge` — accepts an authenticated Clerk session (via `clerkMiddleware`), then matches the Clerk user to a worker:
