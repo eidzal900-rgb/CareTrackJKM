@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 48" width="200" height="48">
+  <rect x="0" y="8" width="32" height="32" rx="8" fill="#54b620"/>
+  <path d="M16 32 C 8 26, 8 18, 14 16 C 17 15, 18.5 16.5, 16 19 C 18.5 16.5, 20 15, 22 16 C 24 18, 24 26, 16 32 Z" fill="white"/>
+  <text x="40" y="32" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="700" fill="#1d2530">CareTrack</text>
+</svg>

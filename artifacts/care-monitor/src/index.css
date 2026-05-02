@@ -1,3 +1,4 @@
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -147,4 +148,18 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
+}
+
+@media print {
+  @page { margin: 12mm; size: A4; }
+  html, body { background: white !important; }
+  body { font-size: 11pt; }
+  /* Hide app shell sidebar/header so only report content prints */
+  aside, header { display: none !important; }
+  main { overflow: visible !important; }
+  .flex.h-screen.overflow-hidden { display: block !important; height: auto !important; overflow: visible !important; }
+  .flex-1.flex.flex-col.overflow-hidden { display: block !important; overflow: visible !important; }
+  table { page-break-inside: auto; }
+  tr { page-break-inside: avoid; page-break-after: auto; }
+  thead { display: table-header-group; }
 }

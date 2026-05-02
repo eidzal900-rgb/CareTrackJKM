@@ -72,7 +72,26 @@ Username + password authentication backed by bcrypt. Session stored in `localSto
 
 **Change password page:** `/tukar-katalaluan` (linked in sidebar). After successful change, clears auth and redirects to `/login`.
 
-**Google login:** Placeholder button in login page; not wired up. Requires Clerk setup (see clerk-auth skill) which would replace the entire local auth model.
+**Google login (hybrid via Clerk):** Real Google OAuth wired through Clerk. Coexists with username/password — does not replace it.
+
+- `POST /api/auth/clerk-bridge` — accepts an authenticated Clerk session (via `clerkMiddleware`), then matches the Clerk user to a worker:
+  1. By `workers.clerk_user_id` (already linked from previous sign-in), or
+  2. By any of the Clerk user's email addresses against `workers.email` (auto-links on first sign-in by setting `clerk_user_id`).
+  Returns the same `{ role, workerId, workerName, username }` shape as `/api/auth/login`. Inactive workers are rejected.
+- **Admin login is intentionally NOT wired to Google.** Admin must use username + password. This avoids privilege escalation via Google accounts whose email might match an admin pattern.
+- New columns: `workers.clerk_user_id` (text, unique, nullable). Allows existing workers to log in with Google as long as their Google email matches their stored email.
+- New routes in care-monitor: `/sign-in` (Clerk's hosted-style `<SignIn>` component, themed to match CareTrack) and `/clerk-bridge` (post-OAuth landing page that calls the bridge endpoint, sets `caretrack_auth` localStorage, then redirects to `/` or `/worker`).
+- The "Log masuk dengan Google" button on `/login` now navigates to `/sign-in`.
+- `setupClerkWhitelabelAuth()` provisioned `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_PUBLISHABLE_KEY` automatically.
+
+## Aggregate Report (Laporan Himpunan)
+
+Admin-only printable report combining derived data from all major tables.
+
+- Frontend: `/admin/laporan-himpunan` (linked in admin sidebar, icon FileBarChart). Date range filter with presets (Today / 7 days / 30 days / 90 days). Print button uses `window.print()`.
+- Backend: `GET /api/reports/aggregate?from=YYYY-MM-DD&to=YYYY-MM-DD` returns one combined JSON payload with: client/worker counts (by gender, role, medication option, online-now), care-log totals (by status / activity type / per worker / per client / per day), and reports/complaints stats. Direct fetch (no codegen — see codegen tech debt).
+- **Server-side authz:** the endpoint requires either header `x-admin-username: admin` (matched against `admin_credentials`) OR `x-worker-id: <id>` of an active worker whose role is `admin` or `supervisor`. Frontend sends both headers based on the localStorage auth shape. Workers (role `worker`) get 403; missing/invalid headers get 401. This matches the rest of the app's client-supplied identity model — true session-based auth is a future hardening step.
+- Print CSS in `index.css` (`@media print`) hides sidebar/header so only the report content prints. Print-only header includes title, date range, and generation timestamp.
 
 ## Profile Page
 

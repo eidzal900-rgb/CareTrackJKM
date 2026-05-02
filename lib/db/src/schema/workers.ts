@@ -8,6 +8,7 @@ export const workersTable = pgTable("workers", {
   email: text("email").notNull().unique(),
   username: text("username").unique(),
   passwordHash: text("password_hash"),
+  clerkUserId: text("clerk_user_id").unique(),
   phone: text("phone"),
   gender: text("gender"),
   role: text("role").notNull().default("worker"),

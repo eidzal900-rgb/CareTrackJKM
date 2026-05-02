@@ -11,6 +11,8 @@ import announcementsRouter from "./announcements";
 import deviceRouter from "./device";
 import alertsRouter from "./alerts";
 import authRouter from "./auth";
+import aggregateReportRouter from "./aggregateReport";
+import clerkBridgeRouter from "./clerkBridge";
 
 const router: IRouter = Router();
 
@@ -26,5 +28,7 @@ router.use(reportsRouter);
 router.use(announcementsRouter);
 router.use(deviceRouter);
 router.use(alertsRouter);
+router.use(aggregateReportRouter);
+router.use(clerkBridgeRouter);
 
 export default router;

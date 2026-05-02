@@ -43,10 +43,7 @@ export default function LoginPage() {
   };
 
   const handleGoogleLogin = () => {
-    toast({
-      title: "Log masuk Google belum disediakan",
-      description: "Ciri ini memerlukan persediaan Clerk Auth. Sila hubungi pentadbir.",
-    });
+    navigate("/sign-in");
   };
 
   return (
