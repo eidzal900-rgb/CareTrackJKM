@@ -247,8 +247,10 @@ export default function WorkerDashboard() {
   //    workers, all clients for nurses).
   const myClientIds = new Set(clients.map(c => c.id));
   const mySchedule = workerInfo?.isOnline
-    ? schedule.filter(s =>
-        s.status === "pending" &&
+    ? schedule.filter(s => s.status === "pending")
+    : [];
+  const visibleSchedule = workerInfo?.isOnline
+    ? mySchedule.filter(s =>
         s.clientId != null &&
         myClientIds.has(s.clientId)
       )
@@ -256,7 +258,7 @@ export default function WorkerDashboard() {
 
   const now = new Date();
   const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const upcomingTasks = mySchedule.filter(s => s.scheduledTime >= currentTime).slice(0, 5);
+  const upcomingTasks = visibleSchedule.filter(s => s.scheduledTime >= currentTime).slice(0, 5);
   const pendingTaskCount = mySchedule.length;
 
   const stats = [
