@@ -247,10 +247,8 @@ export default function WorkerDashboard() {
   //    workers, all clients for nurses).
   const myClientIds = new Set(clients.map(c => c.id));
   const mySchedule = workerInfo?.isOnline
-    ? schedule.filter(s => s.status === "pending")
-    : [];
-  const visibleSchedule = workerInfo?.isOnline
-    ? mySchedule.filter(s =>
+    ? schedule.filter(s =>
+        s.status === "pending" &&
         s.clientId != null &&
         myClientIds.has(s.clientId)
       )
@@ -258,8 +256,7 @@ export default function WorkerDashboard() {
 
   const now = new Date();
   const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const upcomingTasks = visibleSchedule.filter(s => s.scheduledTime >= currentTime).slice(0, 5);
-  const pendingTaskCount = mySchedule.length;
+  const upcomingTasks = mySchedule.filter(s => s.scheduledTime >= currentTime).slice(0, 5);
 
   const stats = [
     {
@@ -273,7 +270,7 @@ export default function WorkerDashboard() {
     {
       key: "tasks" as PopupType,
       label: "Tugasan Belum Selesai",
-      value: pendingTaskCount,
+      value: mySchedule.length,
       icon: <Clock size={20} className="text-yellow-600" />,
       color: "bg-yellow-100",
       sublabel: upcomingTasks.length > 0 ? `${upcomingTasks.length} akan datang` : "Tiada tugasan",
