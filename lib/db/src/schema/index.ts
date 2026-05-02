@@ -6,3 +6,4 @@ export * from "./customTasks";
 export * from "./reports";
 export * from "./announcements";
 export * from "./institutions";
+export * from "./deviceSettings";

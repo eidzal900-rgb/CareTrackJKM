@@ -81,6 +81,18 @@ Username + password authentication backed by bcrypt. Session stored in `localSto
 - Brute-force protection: in-memory rate limit per IP and per username, capped at **5 attempts per 15 minutes** (resets on server restart). Limit applies to all attempts regardless of outcome. Returns 429 with a Malay message when exceeded.
 - Threat model note: this trusts that knowing username + phone is sufficient proof of identity for non-privileged worker accounts, which is reasonable for a small care-home setting where staff phones are private. Not suitable for public-internet apps without SMS OTP.
 
+**Device control & admin-tunable settings:**
+
+The ESP8266 alarm device polls `GET /api/device/sync` (combined endpoint) every `pollIntervalMs` to fetch both the current control state and its own configuration. Admin can tune the device entirely from the dashboard without re-flashing firmware.
+
+- **Schema:** `device_settings` table (single row, id=1) — `deviceName`, `enabled`, `buzzerPin`, `buttonPin`, `buzzerFrequencyHz`, `beepOnMs`, `beepOffMs`, `pollIntervalMs`, `alertPattern` (`continuous` | `double` | `sos`), plus `lastSeenAt` updated on every firmware sync.
+- **Endpoints:**
+  - `GET /api/device/settings` — public read (firmware needs it).
+  - `PUT /api/device/settings` — admin only (requires `x-admin-username` header). Server-side whitelisting + range validation in `updateDeviceSettings()` (`artifacts/api-server/src/lib/deviceState.ts`); invalid values are silently dropped.
+  - `GET /api/device/sync` — combined `{control, settings}` for firmware. Side-effect: marks `lastSeenAt = now()`.
+- **Admin page:** `/admin/peranti` (sidebar: "Peranti Penggera"). Shows online status (online if `lastSeenAt` < 30s ago), test/stop buttons, and form for all settings. Polls settings every 10s.
+- **Firmware:** `attached_assets/caretrack_esp8266_admin_controlled.ino` — only WiFi creds + `SERVER_URL` are hardcoded; everything else is fetched at every poll. Supports HTTPS (insecure mode for dev/LAN). Old firmware variants in `attached_assets/` are kept for reference but `caretrack_esp8266_admin_controlled.ino` is the canonical one.
+
 **Google login (hybrid via Clerk):** Real Google OAuth wired through Clerk. Coexists with username/password — does not replace it.
 
 - `POST /api/auth/clerk-bridge` — accepts an authenticated Clerk session (via `clerkMiddleware`), then matches the Clerk user to a worker:

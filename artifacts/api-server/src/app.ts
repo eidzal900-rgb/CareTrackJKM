@@ -18,6 +18,10 @@ import {
   ringBuzzer,
   ackBuzzer,
   resetBuzzer,
+  getDeviceSettings,
+  updateDeviceSettings,
+  markDeviceSeen,
+  DeviceSettingsValidationError,
 } from "./lib/deviceState";
 import { addAlert } from "./lib/alerts";
 import { startScheduler } from "./lib/scheduler";
@@ -94,6 +98,51 @@ app.post("/api/device/control/ack", (_req, res) => {
 
 app.post("/api/device/control/reset", (_req, res) => {
   res.json(resetBuzzer());
+});
+
+// --- Settings: read is public (firmware fetches), write is admin-only ---
+app.get("/api/device/settings", async (_req, res) => {
+  const settings = await getDeviceSettings();
+  res.json(settings);
+});
+
+app.put("/api/device/settings", async (req, res) => {
+  const role = String(req.header("x-admin-username") ?? "").trim();
+  if (!role) {
+    res.status(403).json({ error: "Hanya pentadbir boleh ubah tetapan peranti" });
+    return;
+  }
+  try {
+    const updated = await updateDeviceSettings(req.body ?? {});
+    res.json(updated);
+  } catch (err) {
+    if (err instanceof DeviceSettingsValidationError) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    throw err;
+  }
+});
+
+// --- Combined sync endpoint for firmware: returns both control + settings,
+// and updates last-seen timestamp so admin UI can show device online status. ---
+app.get("/api/device/sync", async (_req, res) => {
+  await markDeviceSeen();
+  const settings = await getDeviceSettings();
+  res.json({
+    control: getDeviceState(),
+    settings: {
+      deviceName: settings.deviceName,
+      enabled: settings.enabled,
+      buzzerPin: settings.buzzerPin,
+      buttonPin: settings.buttonPin,
+      buzzerFrequencyHz: settings.buzzerFrequencyHz,
+      beepOnMs: settings.beepOnMs,
+      beepOffMs: settings.beepOffMs,
+      pollIntervalMs: settings.pollIntervalMs,
+      alertPattern: settings.alertPattern,
+    },
+  });
 });
 
 app.post("/api/tasks/trigger", async (req, res) => {
