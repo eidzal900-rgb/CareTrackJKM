@@ -1,4 +1,5 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import { db, workersTable, clientsTable, careLogsTable, customTasksTable } from "@workspace/db";
 import { eq, and, gte, lt } from "drizzle-orm";
 import { ADL_SCHEDULE, MEDICATION_SCHEDULES, A2PI_HOURS } from "../lib/scheduleData";
@@ -6,9 +7,26 @@ import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
 
 const router = Router();
 
+const DEFAULT_NEW_WORKER_PASSWORD = "1111";
+
+// Derive a unique username from the worker's email local-part. If a collision
+// exists, append a numeric suffix.
+async function deriveUniqueUsername(email: string): Promise<string> {
+  const base = email.split("@")[0]?.toLowerCase().replace(/[^a-z0-9._-]/g, "") || "user";
+  let candidate = base;
+  let suffix = 1;
+  while (true) {
+    const existing = await db.select({ id: workersTable.id }).from(workersTable).where(eq(workersTable.username, candidate)).limit(1);
+    if (existing.length === 0) return candidate;
+    suffix += 1;
+    candidate = `${base}${suffix}`;
+  }
+}
+
 function shapeWorker(w: typeof workersTable.$inferSelect) {
+  const { passwordHash: _passwordHash, ...rest } = w;
   return {
-    ...w,
+    ...rest,
     createdAt: w.createdAt.toISOString(),
     shiftStartedAt: w.shiftStartedAt ? w.shiftStartedAt.toISOString() : null,
   };
@@ -22,12 +40,16 @@ router.get("/workers", async (_req, res) => {
 router.post("/workers", async (req, res) => {
   try {
     const body = CreateWorkerBody.parse(req.body);
+    const username = await deriveUniqueUsername(body.email);
+    const passwordHash = await bcrypt.hash(DEFAULT_NEW_WORKER_PASSWORD, 10);
     const [worker] = await db.insert(workersTable).values({
       name: body.name,
       email: body.email,
       phone: body.phone ?? null,
       gender: body.gender ?? null,
       role: body.role,
+      username,
+      passwordHash,
     }).returning();
     res.status(201).json(shapeWorker(worker));
   } catch (error: any) {

@@ -4,6 +4,7 @@ export interface AuthState {
   role: Role;
   workerId: number | null;
   workerName: string | null;
+  username?: string | null;
 }
 
 export function getAuth(): AuthState | null {

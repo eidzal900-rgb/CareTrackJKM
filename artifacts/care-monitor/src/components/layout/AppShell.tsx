@@ -13,6 +13,7 @@ import {
   Heart,
   UserCircle,
   MessageSquareWarning,
+  KeyRound,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -30,11 +31,13 @@ const adminNav: NavItem[] = [
   { href: "/admin/logs", label: "Log Penjagaan", icon: <ClipboardList size={18} /> },
   { href: "/admin/reports", label: "Laporan & Aduan", icon: <MessageSquareWarning size={18} /> },
   { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
+  { href: "/tukar-katalaluan", label: "Tukar Kata Laluan", icon: <KeyRound size={18} /> },
 ];
 
 const workerNav: NavItem[] = [
   { href: "/worker", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
   { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
+  { href: "/tukar-katalaluan", label: "Tukar Kata Laluan", icon: <KeyRound size={18} /> },
 ];
 
 export default function AppShell({ children }: { children: ReactNode }) {

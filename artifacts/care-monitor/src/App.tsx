@@ -13,6 +13,7 @@ import AdminReports from "@/pages/admin/reports";
 import WorkerDashboard from "@/pages/worker/dashboard";
 import WorkerClientDetail from "@/pages/worker/client-detail";
 import ProfilePage from "@/pages/profile";
+import ChangePasswordPage from "@/pages/change-password";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/worker" component={WorkerDashboard} />
       <Route path="/worker/clients/:id" component={WorkerClientDetail} />
       <Route path="/profil" component={ProfilePage} />
+      <Route path="/tukar-katalaluan" component={ChangePasswordPage} />
       <Route component={NotFound} />
     </Switch>
   );

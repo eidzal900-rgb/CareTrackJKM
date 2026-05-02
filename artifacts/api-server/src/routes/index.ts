@@ -10,10 +10,12 @@ import reportsRouter from "./reports";
 import announcementsRouter from "./announcements";
 import deviceRouter from "./device";
 import alertsRouter from "./alerts";
+import authRouter from "./auth";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
 router.use(workersRouter);
 router.use(clientsRouter);
 router.use(schedulesRouter);

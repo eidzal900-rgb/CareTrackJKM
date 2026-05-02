@@ -55,7 +55,24 @@ A full-stack care home management web app (CareTrack) built on a pnpm monorepo. 
 
 ## Auth
 
-Simple role-based access (no real authentication). Role stored in `localStorage` under key `caretrack_auth` with shape `{ role, workerId, workerName }`. Supervisors selecting worker role get effective admin role.
+Username + password authentication backed by bcrypt. Session stored in `localStorage` under key `caretrack_auth` with shape `{ role, workerId, workerName, username }`. Supervisors get effective admin role.
+
+**Endpoints** (in `artifacts/api-server/src/routes/auth.ts`):
+- `POST /api/auth/login` — body `{ username, password }`, returns `{ role, workerId, workerName, username }`
+- `POST /api/auth/change-password` — body `{ username, currentPassword, newPassword }`. Identity is derived from `username` + `currentPassword` (same proof as a login), so callers cannot change another user's password without that user's current password.
+
+**Schema:**
+- `workers` table has `username` (unique) and `password_hash` columns
+- New `admin_credentials` table holds the admin login (single row, username=`"admin"`)
+- `shapeWorker()` strips `passwordHash` from all worker API responses
+
+**Defaults:** Every existing worker + admin starts with password `"1111"`. Username for workers = lowercased local-part of email (e.g. `eidzal@gmail.com` → `eidzal`). The `ensureSeeded()` helper (run once per cold start) backfills any missing password hashes with bcrypt("1111").
+
+**New worker creation:** `POST /api/workers` automatically derives a unique username from the email local-part (collision → numeric suffix) and sets `password_hash = bcrypt("1111")`. New workers can log in immediately with username + `1111`.
+
+**Change password page:** `/tukar-katalaluan` (linked in sidebar). After successful change, clears auth and redirects to `/login`.
+
+**Google login:** Placeholder button in login page; not wired up. Requires Clerk setup (see clerk-auth skill) which would replace the entire local auth model.
 
 ## Profile Page
 
