@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import { db, workersTable, adminCredentialsTable } from "@workspace/db";
+import { db, workersTable, adminCredentialsTable, institutionsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -131,6 +131,58 @@ router.post("/auth/change-password", async (req, res) => {
   const newHash = await bcrypt.hash(newPassword, 10);
   await db.update(workersTable).set({ passwordHash: newHash }).where(eq(workersTable.id, worker.id));
   res.json({ success: true });
+});
+
+// Public self-registration via institution code. Anyone with the link can register.
+router.post("/auth/register", async (req, res) => {
+  const code = typeof req.body?.institutionCode === "string" ? req.body.institutionCode.trim().toLowerCase() : "";
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  const phone = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
+  const gender = typeof req.body?.gender === "string" ? req.body.gender.trim().toLowerCase() : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+  if (!code) { res.status(400).json({ error: "Kod institusi diperlukan" }); return; }
+  if (!name) { res.status(400).json({ error: "Nama diperlukan" }); return; }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { res.status(400).json({ error: "Emel tidak sah" }); return; }
+  if (!password || password.length < 4) { res.status(400).json({ error: "Kata laluan mestilah sekurang-kurangnya 4 aksara" }); return; }
+  if (gender && !["lelaki", "perempuan"].includes(gender)) { res.status(400).json({ error: "Jantina tidak sah" }); return; }
+
+  const inst = (await db.select().from(institutionsTable).where(eq(institutionsTable.code, code)).limit(1))[0];
+  if (!inst) { res.status(404).json({ error: "Institusi tidak dijumpai" }); return; }
+
+  // Reject if email is already taken
+  const existingEmail = await db.select({ id: workersTable.id }).from(workersTable).where(eq(workersTable.email, email)).limit(1);
+  if (existingEmail.length > 0) { res.status(409).json({ error: "Emel ini sudah berdaftar" }); return; }
+
+  // Derive a unique username from the email local-part
+  const baseUsername = (email.split("@")[0] || "user").toLowerCase().replace(/[^a-z0-9._-]/g, "");
+  let username = baseUsername || "user";
+  let suffix = 1;
+  while ((await db.select({ id: workersTable.id }).from(workersTable).where(eq(workersTable.username, username)).limit(1)).length > 0) {
+    suffix += 1;
+    username = `${baseUsername}${suffix}`;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const [worker] = await db.insert(workersTable).values({
+    name,
+    email,
+    phone: phone || null,
+    gender: gender || null,
+    role: "worker",
+    institutionId: inst.id,
+    username,
+    passwordHash,
+  }).returning();
+
+  res.status(201).json({
+    role: "worker" as const,
+    workerId: worker.id,
+    workerName: worker.name,
+    username: worker.username,
+    institutionName: inst.name,
+  });
 });
 
 export default router;

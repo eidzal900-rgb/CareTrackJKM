@@ -135,7 +135,19 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="text-center text-xs text-muted-foreground mt-6">CareTrack RSK — Sistem Pemantauan Penjagaan Klien</p>
+        <div className="text-center mt-6 space-y-2">
+          <p className="text-sm text-muted-foreground">
+            Pekerja baru?{" "}
+            <button
+              type="button"
+              onClick={() => navigate("/daftar")}
+              className="text-[#54b620] font-semibold hover:underline"
+            >
+              Daftar di sini
+            </button>
+          </p>
+          <p className="text-xs text-muted-foreground">CareTrack RSK — Sistem Pemantauan Penjagaan Klien</p>
+        </div>
       </div>
     </div>
   );

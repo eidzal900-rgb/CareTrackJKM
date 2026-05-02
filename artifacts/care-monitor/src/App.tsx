@@ -16,6 +16,8 @@ import AdminClientDetail from "@/pages/admin/client-detail";
 import AdminLogs from "@/pages/admin/logs";
 import AdminReports from "@/pages/admin/reports";
 import AdminAggregateReport from "@/pages/admin/aggregate-report";
+import AdminInstitutionsPage from "@/pages/admin/institutions";
+import { RegisterIndexPage, RegisterPage } from "@/pages/register";
 import WorkerDashboard from "@/pages/worker/dashboard";
 import WorkerClientDetail from "@/pages/worker/client-detail";
 import ProfilePage from "@/pages/profile";
@@ -111,6 +113,9 @@ function ClerkRoutedApp() {
         <Route path="/admin/logs" component={AdminLogs} />
         <Route path="/admin/reports" component={AdminReports} />
         <Route path="/admin/laporan-himpunan" component={AdminAggregateReport} />
+        <Route path="/admin/institusi" component={AdminInstitutionsPage} />
+        <Route path="/daftar" component={RegisterIndexPage} />
+        <Route path="/daftar/:code" component={RegisterPage} />
         <Route path="/worker" component={WorkerDashboard} />
         <Route path="/worker/clients/:id" component={WorkerClientDetail} />
         <Route path="/profil" component={ProfilePage} />

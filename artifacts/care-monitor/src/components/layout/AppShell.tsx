@@ -15,6 +15,7 @@ import {
   MessageSquareWarning,
   KeyRound,
   FileBarChart,
+  Building2,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ const adminNav: NavItem[] = [
   { href: "/admin/logs", label: "Log Penjagaan", icon: <ClipboardList size={18} /> },
   { href: "/admin/reports", label: "Laporan & Aduan", icon: <MessageSquareWarning size={18} /> },
   { href: "/admin/laporan-himpunan", label: "Laporan Himpunan", icon: <FileBarChart size={18} /> },
+  { href: "/admin/institusi", label: "Institusi", icon: <Building2 size={18} /> },
   { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
   { href: "/tukar-katalaluan", label: "Tukar Kata Laluan", icon: <KeyRound size={18} /> },
 ];

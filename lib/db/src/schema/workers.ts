@@ -1,4 +1,4 @@
-import { pgTable, text, serial, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, boolean, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -12,6 +12,7 @@ export const workersTable = pgTable("workers", {
   phone: text("phone"),
   gender: text("gender"),
   role: text("role").notNull().default("worker"),
+  institutionId: integer("institution_id"),
   isActive: boolean("is_active").notNull().default(true),
   isOnline: boolean("is_online").notNull().default(false),
   shiftStartedAt: timestamp("shift_started_at", { withTimezone: true }),

@@ -93,6 +93,27 @@ Admin-only printable report combining derived data from all major tables.
 - **Server-side authz:** the endpoint requires either header `x-admin-username: admin` (matched against `admin_credentials`) OR `x-worker-id: <id>` of an active worker whose role is `admin` or `supervisor`. Frontend sends both headers based on the localStorage auth shape. Workers (role `worker`) get 403; missing/invalid headers get 401. This matches the rest of the app's client-supplied identity model — true session-based auth is a future hardening step.
 - Print CSS in `index.css` (`@media print`) hides sidebar/header so only the report content prints. Print-only header includes title, date range, and generation timestamp.
 
+## Institutions & Self-Registration
+
+Admin can manage care institutions and share registration links so new workers can sign themselves up under a specific institution.
+
+- **DB:** new `institutions` table (`id`, `name`, `code` unique, `created_at`). New nullable column `workers.institution_id` (FK with `ON DELETE SET NULL`).
+- **Admin page** `/admin/institusi` (sidebar item "Institusi", icon Building2):
+  - Create form (name only — code is auto-slugified, e.g. "Rumah Seri Kenangan Cheras" → `rumah-seri-kenangan-cheras`).
+  - List of institutions with worker counts and a copyable shareable URL `https://<host>/daftar/<code>`.
+  - Delete button (workers under it have `institution_id` set to NULL — they're not deleted).
+- **Public registration**:
+  - `/daftar` lists all institutions; user picks one.
+  - `/daftar/:code` is the actual sign-up form (name, email, optional phone, optional gender, password). On success, the new worker is auto-logged-in and redirected to `/worker`.
+- **Login page** has a new "Pekerja baru? Daftar di sini" link that goes to `/daftar`.
+- **Backend endpoints**:
+  - `GET /api/institutions` — public list (id/name/code only).
+  - `GET /api/institutions/by-code/:code` — public lookup (used by registration page to confirm the institution name).
+  - `POST /api/institutions` — admin only (header gate).
+  - `DELETE /api/institutions/:id` — admin only.
+  - `GET /api/institutions/:id/stats` — admin only, returns worker count.
+  - `POST /api/auth/register` — public. Body: `institutionCode`, `name`, `email`, `password`, optional `phone`/`gender`. Validates email format and password length (≥4), rejects duplicate emails (409), derives unique username from email local-part, sets `role=worker`. Returns the same auth shape as `/api/auth/login` plus `institutionName`.
+
 ## Profile Page
 
 `/profil` — user-facing profile page (artifacts/care-monitor/src/pages/profile.tsx). Shows logged-in user's worker info (name, email, phone, gender, role, online status) read-only. Linked from sidebar in both adminNav and workerNav. Admin sessions without a workerId show an "Akaun Pentadbir" placeholder.
