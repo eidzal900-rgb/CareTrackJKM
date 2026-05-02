@@ -4,7 +4,6 @@ import { getAuth } from "@/lib/auth";
 import AppShell from "@/components/layout/AppShell";
 import {
   useGetWorkerClients,
-  useGetTodaySchedule,
   useGetReports,
   useCreateReport,
   useUpdateReport,
@@ -16,9 +15,8 @@ import {
   getGetReportsQueryKey,
   getGetWorkerQueryKey,
   getGetAnnouncementsQueryKey,
-  getGetTodayScheduleQueryKey,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   Users, ChevronRight, Clock, MessageSquareWarning, Plus,
@@ -210,10 +208,10 @@ export default function WorkerDashboard() {
     setShift.mutate({ id: workerId, data: { active } }, {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetWorkerQueryKey(workerId) });
-        // Re-fetch the worker's client and schedule lists since shift state
+        // Re-fetch the worker's client and task lists since shift state
         // gates visibility (off shift → empty list).
         qc.invalidateQueries({ queryKey: getGetWorkerClientsQueryKey(workerId) });
-        qc.invalidateQueries({ queryKey: getGetTodayScheduleQueryKey() });
+        qc.invalidateQueries({ queryKey: ["workerTodayTasks", workerId] });
         setShiftPrompt(false);
         setEndShiftConfirm(false);
         toast({
@@ -232,7 +230,29 @@ export default function WorkerDashboard() {
       },
     });
   };
-  const { data: schedule = [] } = useGetTodaySchedule();
+  // Worker-specific today-tasks: server applies the same shift+role+gender rules as /clients.
+  // Returns only PENDING tasks for the worker's visible clients, so no client-side filtering needed.
+  const workerTasksKey = ["workerTodayTasks", workerId] as const;
+  const { data: mySchedule = [] } = useQuery({
+    queryKey: workerTasksKey,
+    queryFn: async () => {
+      if (!workerId) return [];
+      const res = await fetch(`${BASE_URL}api/workers/${workerId}/today-tasks`);
+      if (!res.ok) return [];
+      return res.json() as Promise<Array<{
+        clientId: number;
+        clientName: string;
+        activityType: string;
+        activityLabel: string;
+        scheduledTime: string;
+        status: string;
+        logId: number | null;
+      }>>;
+    },
+    enabled: !!workerId,
+    refetchInterval: 60_000,
+  });
+
   const { data: myReports = [] } = useGetReports(
     { workerId },
     { query: { enabled: !!workerId, queryKey: getGetReportsQueryKey({ workerId }) } }
@@ -241,18 +261,6 @@ export default function WorkerDashboard() {
   const updateReport = useUpdateReport();
   const deleteReport = useDeleteReport();
 
-  // Schedule visibility follows the same rules as "Klien Diuruskan":
-  //  - When off shift: empty list (clients are cleared from your dashboard).
-  //  - When on shift: tasks for any client visible to you (gender match for
-  //    workers, all clients for nurses).
-  const myClientIds = new Set(clients.map(c => c.id));
-  const mySchedule = workerInfo?.isOnline
-    ? schedule.filter(s =>
-        s.status === "pending" &&
-        s.clientId != null &&
-        myClientIds.has(s.clientId)
-      )
-    : [];
 
   const now = new Date();
   const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;

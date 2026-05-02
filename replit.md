@@ -70,3 +70,7 @@ The OpenAPI spec at `lib/api-spec/openapi.yaml` only defines a subset of the API
 2. First add the missing endpoint definitions to `openapi.yaml`, then regenerate.
 
 After codegen, `lib/api-zod/src/index.ts` must contain only `export * from "./generated/api";` (orval's zod target does not produce `api.schemas.ts`).
+
+## Worker Dashboard — Pending Tasks Count
+
+`GET /api/workers/:id/today-tasks` — server-side endpoint (in `workers.ts`) that returns today's **pending** schedule entries for the worker's visible clients. Applies the same shift+role+gender visibility rules as `/workers/:id/clients`. The dashboard (`artifacts/care-monitor/src/pages/worker/dashboard.tsx`) uses this directly via `useQuery` (no client-side filtering needed). Invalidated on shift toggle.

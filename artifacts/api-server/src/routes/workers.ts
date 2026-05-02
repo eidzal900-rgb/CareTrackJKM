@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { db, workersTable, clientsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { db, workersTable, clientsTable, careLogsTable, customTasksTable } from "@workspace/db";
+import { eq, and, gte, lt } from "drizzle-orm";
+import { ADL_SCHEDULE, MEDICATION_SCHEDULES, A2PI_HOURS } from "../lib/scheduleData";
 import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
 
 const router = Router();
@@ -117,6 +118,102 @@ router.get("/workers/:id/clients", async (req, res) => {
     assignedNurseName: c.assignedNurseId ? (workerMap.get(c.assignedNurseId) ?? null) : null,
     createdAt: c.createdAt.toISOString(),
   })));
+});
+
+// GET /workers/:id/today-tasks
+// Returns today's pending schedule entries for the clients visible to this worker.
+// Applies the same shift+role+gender visibility rules as /workers/:id/clients.
+router.get("/workers/:id/today-tasks", async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const workerRow = await db.select().from(workersTable).where(eq(workersTable.id, id)).limit(1);
+  if (workerRow.length === 0) { res.status(404).json({ error: "Worker not found" }); return; }
+  const worker = workerRow[0];
+
+  // Off-shift workers have no visible clients → no pending tasks.
+  if (!worker.isOnline) { res.json([]); return; }
+
+  // Determine visible clients using same rules as /workers/:id/clients.
+  const conditions = [eq(clientsTable.isActive, true)];
+  if (worker.role === "worker") {
+    if (!worker.gender) { res.json([]); return; }
+    conditions.push(eq(clientsTable.gender, worker.gender));
+  } else if (worker.role !== "nurse") {
+    res.json([]);
+    return;
+  }
+
+  const visibleClients = await db.select().from(clientsTable).where(and(...conditions));
+  if (visibleClients.length === 0) { res.json([]); return; }
+
+  // Build today's schedule entries for visible clients (same logic as /dashboard/today-schedule).
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const end   = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+
+  const visibleIds = visibleClients.map(c => c.id);
+  const allLogs = await db.select().from(careLogsTable)
+    .where(and(gte(careLogsTable.loggedAt, start), lt(careLogsTable.loggedAt, end)));
+  const todayLogs = allLogs.filter(l => visibleIds.includes(l.clientId ?? -1));
+
+  const customTasks = await db.select().from(customTasksTable)
+    .where(eq(customTasksTable.isActive, true));
+
+  type Entry = {
+    clientId: number;
+    clientName: string;
+    activityType: string;
+    activityLabel: string;
+    scheduledTime: string;
+    status: string;
+    logId: number | null;
+  };
+
+  const entries: Entry[] = [];
+
+  function pushEntry(
+    client: typeof visibleClients[number],
+    activityType: string,
+    activityLabel: string,
+    scheduledTime: string,
+  ) {
+    const existingLog = todayLogs.find(
+      l => l.clientId === client.id && l.activityType === activityType && l.activityLabel === activityLabel
+    );
+    const status = existingLog?.status ?? "pending";
+    if (status !== "pending") return; // only include pending tasks
+    entries.push({
+      clientId: client.id,
+      clientName: client.name,
+      activityType,
+      activityLabel,
+      scheduledTime,
+      status,
+      logId: existingLog?.id ?? null,
+    });
+  }
+
+  for (const client of visibleClients) {
+    const medSchedule = MEDICATION_SCHEDULES[client.medicationOption] ?? MEDICATION_SCHEDULES.option1;
+    for (const med of medSchedule) {
+      pushEntry(client, "medication", med.label, med.time);
+    }
+    for (const adl of ADL_SCHEDULE) {
+      pushEntry(client, "adl", adl.label, adl.time);
+    }
+    for (const hour of A2PI_HOURS) {
+      const timeStr = `${String(hour).padStart(2, "0")}:00`;
+      pushEntry(client, "a2pi", `A2PI Pemeriksaan ${timeStr}`, timeStr);
+    }
+    const myTasks = customTasks.filter(t => t.clientId === client.id);
+    for (const t of myTasks) {
+      pushEntry(client, "custom", t.label, t.scheduledTime);
+    }
+  }
+
+  entries.sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime));
+  res.json(entries);
 });
 
 export default router;
