@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 
-export function EmptyState({ icon = "tray-outline", title, subtitle }: {
+export function EmptyState({ icon = "file-tray-outline", title, subtitle }: {
   icon?: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle?: string;

@@ -45,8 +45,8 @@ export default function CareLogsAdmin() {
     try {
       const params = new URLSearchParams();
       if (date) params.set("date", date);
-      if (workerId) params.set("workerId", String(workerId));
-      const r = await api<Log[]>(`/care-logs/all${params.toString() ? `?${params.toString()}` : ""}`);
+      if (workerId && workerId > 0) params.set("workerId", String(workerId));
+      const r = await api<Log[]>(`/logs${params.toString() ? `?${params.toString()}` : ""}`);
       setLogs(r);
     } catch {} finally { setLoading(false); setRefreshing(false); }
   }, [date, workerId]);

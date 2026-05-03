@@ -1,12 +1,11 @@
 import React from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
-import { api } from "@/lib/api";
 
 interface MenuItem {
   icon: keyof typeof Ionicons.glyphMap;
@@ -20,24 +19,6 @@ export default function AdminMore() {
   const c = useColors();
   const router = useRouter();
   const { session, signOut } = useAuth();
-
-  async function ringNow() {
-    Alert.alert("Bunyikan Loceng", "Hantar isyarat loceng dan notifikasi kepada semua pentadbir?", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Bunyikan",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await api("/device/control/ring", { method: "POST" });
-            Alert.alert("Berjaya", "Loceng dibunyikan.");
-          } catch (e: any) {
-            Alert.alert("Ralat", e?.message || "Gagal");
-          }
-        },
-      },
-    ]);
-  }
 
   async function logout() {
     await signOut();
@@ -53,7 +34,6 @@ export default function AdminMore() {
     { icon: "list-outline", label: "Log Penjagaan", sub: "Semua aktiviti penjagaan", color: c.primary, onPress: () => router.push("/manage/log-penjagaan" as any) },
     { icon: "business-outline", label: "Institusi", sub: "Urus institusi & pendaftaran", color: c.info, onPress: () => router.push("/manage/institusi" as any) },
     { icon: "hardware-chip-outline", label: "Peranti & Loceng", sub: "Tetapan ESP8266", color: c.warning, onPress: () => router.push("/manage/peranti" as any) },
-    { icon: "alert-circle-outline", label: "Bunyikan Loceng Sekarang", sub: "Hantar isyarat segera", color: c.destructive, onPress: ringNow },
   ];
 
   return (

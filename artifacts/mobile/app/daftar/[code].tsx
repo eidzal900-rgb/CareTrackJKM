@@ -5,8 +5,6 @@ import { Screen } from "@/components/Screen";
 import { Button } from "@/components/Button";
 import { useColors } from "@/hooks/useColors";
 import { api } from "@/lib/api";
-import { saveSession, type AuthSession } from "@/lib/auth";
-import { useAuth } from "@/context/AuthContext";
 
 interface Institution { id: number; name: string; code: string }
 
@@ -41,7 +39,7 @@ export default function RegisterScreen() {
     if (!name.trim() || !email.trim()) { setErr("Nama dan emel diperlukan."); return; }
     setBusy(true);
     try {
-      const data = await api<AuthSession & { institutionName?: string }>("/auth/register", {
+      const data = await api<{ institutionName?: string; username: string }>("/auth/register", {
         method: "POST",
         body: {
           institutionCode: codeStr,
@@ -52,8 +50,10 @@ export default function RegisterScreen() {
           password,
         },
       });
-      await saveSession({ role: data.role, workerId: data.workerId, workerName: data.workerName, username: data.username });
-      Alert.alert("Selamat datang", `Akaun anda berjaya didaftar di ${data.institutionName ?? "institusi"}.`);
+      Alert.alert(
+        "Pendaftaran Berjaya",
+        `Akaun anda di ${data.institutionName ?? "institusi"} telah didaftar.\n\nNama pengguna: ${data.username}\n\nSila log masuk.`,
+      );
       router.replace("/login");
     } catch (e: any) {
       setErr(e?.message || "Pendaftaran gagal.");
