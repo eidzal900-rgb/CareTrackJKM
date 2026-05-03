@@ -164,12 +164,22 @@
   thead { display: table-header-group; }
 }
 
-/* Hide Clerk's "Development mode" floating badge */
+/* Replace Clerk's "Development mode" badge text with "Development mode stage" */
 a[href*="clerk.com/docs/deployments"],
-a[href*="dashboard.clerk.com"][target="_blank"],
 .cl-badge,
 [class*="cl-badge"],
 [data-localization-key="badge__developmentMode"],
 [data-localization-key*="developmentMode"] {
-  display: none !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+}
+a[href*="clerk.com/docs/deployments"]::after,
+.cl-badge::after,
+[class*="cl-badge"]::after,
+[data-localization-key="badge__developmentMode"]::after,
+[data-localization-key*="developmentMode"]::after {
+  content: "Development mode stage";
+  font-size: 12px;
+  line-height: 1.2;
+  display: inline-block;
 }
