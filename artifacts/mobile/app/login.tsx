@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Screen } from "@/components/Screen";
 import { Button } from "@/components/Button";
@@ -54,7 +54,12 @@ export default function LoginScreen() {
               style={[styles.input, { borderColor: c.input, color: c.foreground, borderRadius: c.radius }]}
             />
 
-            <Text style={[styles.label, { color: c.foreground, marginTop: 14 }]}>Kata Laluan</Text>
+            <View style={styles.passwordRow}>
+              <Text style={[styles.label, { color: c.foreground }]}>Kata Laluan</Text>
+              <Pressable onPress={() => router.push("/lupa-katalaluan")}>
+                <Text style={[styles.link, { color: c.primary }]}>Lupa kata laluan?</Text>
+              </Pressable>
+            </View>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -64,12 +69,15 @@ export default function LoginScreen() {
               style={[styles.input, { borderColor: c.input, color: c.foreground, borderRadius: c.radius }]}
             />
 
-            {err ? (
-              <Text style={[styles.err, { color: c.destructive }]}>{err}</Text>
-            ) : null}
+            {err ? <Text style={[styles.err, { color: c.destructive }]}>{err}</Text> : null}
 
             <View style={{ height: 16 }} />
             <Button title={busy ? "Sedang log masuk..." : "Log Masuk"} onPress={onSubmit} loading={busy} />
+
+            <View style={{ height: 8 }} />
+            <Pressable onPress={() => router.push("/daftar")}>
+              <Text style={[styles.linkCenter, { color: c.primary }]}>Pekerja baharu? Daftar di sini</Text>
+            </Pressable>
 
             <Text style={[styles.hint, { color: c.mutedForeground }]}>
               Kata laluan lalai untuk pengguna baharu adalah <Text style={{ fontFamily: "Inter_600SemiBold" }}>1111</Text>.
@@ -92,4 +100,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, fontFamily: "Inter_400Regular", fontSize: 16 },
   err: { fontFamily: "Inter_500Medium", fontSize: 13, marginTop: 12 },
   hint: { fontFamily: "Inter_400Regular", fontSize: 12, textAlign: "center", marginTop: 14 },
+  passwordRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14 },
+  link: { fontFamily: "Inter_500Medium", fontSize: 12 },
+  linkCenter: { fontFamily: "Inter_500Medium", fontSize: 13, textAlign: "center", paddingVertical: 8 },
 });

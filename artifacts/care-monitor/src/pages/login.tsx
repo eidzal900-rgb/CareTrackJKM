@@ -53,7 +53,7 @@ export default function LoginPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 shadow-lg bg-[#54b620]">
             <Heart size={28} className="text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-foreground">CareTrack RSK</h1>
+          <h1 className="text-3xl font-bold text-foreground">CareTrack JKM</h1>
           <p className="text-muted-foreground mt-1 text-sm">Sistem Pengurusan Penjagaan</p>
         </div>
 

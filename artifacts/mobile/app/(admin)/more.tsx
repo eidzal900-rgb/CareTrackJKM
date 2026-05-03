@@ -45,14 +45,19 @@ export default function AdminMore() {
   }
 
   const items: MenuItem[] = [
+    { icon: "person-outline", label: "Profil Saya", sub: "Lihat maklumat akaun", color: c.info, onPress: () => router.push("/profil" as any) },
+    { icon: "key-outline", label: "Tukar Kata Laluan", sub: "Kemaskini kata laluan akaun", color: c.warning, onPress: () => router.push("/tukar-katalaluan" as any) },
     { icon: "megaphone-outline", label: "Pengumuman", sub: "Hantar pengumuman + notifikasi", color: c.primary, onPress: () => router.push("/manage/announcements" as any) },
-    { icon: "document-text-outline", label: "Laporan Pekerja", sub: "Lihat laporan masuk", color: c.info, onPress: () => router.push("/manage/reports" as any) },
+    { icon: "document-text-outline", label: "Laporan Pekerja", sub: "Lihat laporan & aduan masuk", color: c.info, onPress: () => router.push("/manage/reports" as any) },
+    { icon: "stats-chart-outline", label: "Laporan Himpunan", sub: "Statistik & prestasi", color: c.success, onPress: () => router.push("/manage/laporan-himpunan" as any) },
+    { icon: "list-outline", label: "Log Penjagaan", sub: "Semua aktiviti penjagaan", color: c.primary, onPress: () => router.push("/manage/log-penjagaan" as any) },
+    { icon: "business-outline", label: "Institusi", sub: "Urus institusi & pendaftaran", color: c.info, onPress: () => router.push("/manage/institusi" as any) },
     { icon: "hardware-chip-outline", label: "Peranti & Loceng", sub: "Tetapan ESP8266", color: c.warning, onPress: () => router.push("/manage/peranti" as any) },
     { icon: "alert-circle-outline", label: "Bunyikan Loceng Sekarang", sub: "Hantar isyarat segera", color: c.destructive, onPress: ringNow },
   ];
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}>
       <Card>
         <Text style={[s.label, { color: c.mutedForeground }]}>Pentadbir</Text>
         <Text style={[s.name, { color: c.foreground }]}>{session?.workerName}</Text>

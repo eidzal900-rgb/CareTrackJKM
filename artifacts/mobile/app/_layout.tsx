@@ -49,11 +49,19 @@ export default function RootLayout() {
                 <Stack screenOptions={{ headerShown: false }}>
                   <Stack.Screen name="index" />
                   <Stack.Screen name="login" />
+                  <Stack.Screen name="lupa-katalaluan" options={{ headerShown: true, title: "Lupa Kata Laluan", headerBackTitle: "Kembali" }} />
+                  <Stack.Screen name="daftar/index" options={{ headerShown: true, title: "Daftar", headerBackTitle: "Kembali" }} />
+                  <Stack.Screen name="daftar/[code]" options={{ headerShown: true, title: "Pendaftaran", headerBackTitle: "Kembali" }} />
                   <Stack.Screen name="(worker)" />
                   <Stack.Screen name="(admin)" />
+                  <Stack.Screen name="profil" options={{ headerShown: true, title: "Profil Saya" }} />
+                  <Stack.Screen name="tukar-katalaluan" options={{ headerShown: true, title: "Tukar Kata Laluan" }} />
                   <Stack.Screen name="manage/announcements" options={{ headerShown: true, title: "Pengumuman" }} />
                   <Stack.Screen name="manage/reports" options={{ headerShown: true, title: "Laporan Pekerja" }} />
                   <Stack.Screen name="manage/peranti" options={{ headerShown: true, title: "Peranti & Loceng" }} />
+                  <Stack.Screen name="manage/laporan-himpunan" options={{ headerShown: true, title: "Laporan Himpunan" }} />
+                  <Stack.Screen name="manage/institusi" options={{ headerShown: true, title: "Institusi" }} />
+                  <Stack.Screen name="manage/log-penjagaan" options={{ headerShown: true, title: "Log Penjagaan" }} />
                   <Stack.Screen name="client/[id]" options={{ headerShown: true, title: "Klien" }} />
                 </Stack>
               </AuthProvider>
