@@ -79,9 +79,6 @@ export default function LoginScreen() {
               <Text style={[styles.linkCenter, { color: c.primary }]}>Pekerja baharu? Daftar di sini</Text>
             </Pressable>
 
-            <Text style={[styles.hint, { color: c.mutedForeground }]}>
-              Kata laluan lalai untuk pengguna baharu adalah <Text style={{ fontFamily: "Inter_600SemiBold" }}>1111</Text>.
-            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
