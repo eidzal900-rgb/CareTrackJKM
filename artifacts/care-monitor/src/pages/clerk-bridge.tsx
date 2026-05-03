@@ -36,6 +36,23 @@ export default function ClerkBridgePage() {
           setWorking(false);
           return;
         }
+        let isMobile = false;
+        try {
+          const params = new URLSearchParams(window.location.search);
+          isMobile = params.get("mobile") === "1" || sessionStorage.getItem("caretrack.mobileBridge") === "1";
+        } catch {}
+        if (isMobile) {
+          try { sessionStorage.removeItem("caretrack.mobileBridge"); } catch {}
+          const payload = {
+            role: data.role,
+            workerId: data.workerId,
+            workerName: data.workerName,
+            username: data.username,
+          };
+          const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+          window.location.href = `mobile://google-callback?session=${encoded}`;
+          return;
+        }
         setAuth({
           role: data.role,
           workerId: data.workerId,

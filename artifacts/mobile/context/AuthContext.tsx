@@ -7,6 +7,7 @@ interface AuthContextValue {
   session: AuthSession | null;
   loading: boolean;
   signIn: (username: string, password: string) => Promise<void>;
+  signInWithSession: (s: AuthSession) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -38,6 +39,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void registerForPush(data);
   }, []);
 
+  const signInWithSession = useCallback(async (s: AuthSession) => {
+    await saveSession(s);
+    setSession(s);
+    void registerForPush(s);
+  }, []);
+
   const signOut = useCallback(async () => {
     await unregisterPush();
     await clearSession();
@@ -45,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ session, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ session, loading, signIn, signInWithSession, signOut }}>
       {children}
     </AuthContext.Provider>
   );
