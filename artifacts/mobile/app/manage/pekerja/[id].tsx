@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
+import { Toast } from "@/components/Toast";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
@@ -62,6 +63,7 @@ export default function EditWorker() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -104,7 +106,7 @@ export default function EditWorker() {
         },
       });
       setWorker(updated);
-      Alert.alert("Berjaya", "Profil pekerja dikemaskini.");
+      setToast("Perubahan disimpan");
     } catch (e: any) {
       Alert.alert("Gagal", e?.message || "Tidak dapat kemaskini.");
     } finally { setSaving(false); }
@@ -172,6 +174,7 @@ export default function EditWorker() {
   const isAdmin = worker.role === "admin";
 
   return (
+    <View style={{ flex: 1, backgroundColor: c.background }}>
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
       <Card>
         <View style={s.headerRow}>
@@ -266,6 +269,8 @@ export default function EditWorker() {
         )}
       </Card>
     </ScrollView>
+    <Toast visible={!!toast} message={toast ?? ""} onHide={() => setToast(null)} />
+    </View>
   );
 }
 
