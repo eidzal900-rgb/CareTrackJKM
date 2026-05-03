@@ -136,6 +136,11 @@ bool ringBuzzer() {
   return apiRequest("/api/device/control/ring", "POST", "{}", response);
 }
 
+bool silenceBuzzer() {
+  String response;
+  return apiRequest("/api/device/control/silence", "POST", "{}", response);
+}
+
 // ================= BUZZER =================
 void beepAlarm() {
   if (millis() - lastBeep < 250) return;
@@ -158,7 +163,21 @@ void handleButton() {
 
   lastButton = millis();
 
-  // Tekan butang -> hantar isyarat ring ke pelayan (push notif ke admin)
+  // Jika loceng sedang berbunyi -> butang berfungsi sebagai senyapkan (ack).
+  // Jika tidak -> butang hantar isyarat ring ke pelayan (push notif ke admin).
+  if (buzzerOn && !ackOn) {
+    buzzerOn = false;
+    ackOn = true;
+    stopBuzzer();
+
+    if (silenceBuzzer()) {
+      Serial.println("BUTTON: loceng disenyapkan");
+    } else {
+      Serial.println("BUTTON: gagal hantar senyap (tiada Wi-Fi/server)");
+    }
+    return;
+  }
+
   buzzerOn = true;
   ackOn = false;
 

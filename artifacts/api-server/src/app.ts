@@ -106,6 +106,12 @@ app.post("/api/device/control/ack", async (req, res) => {
   res.json(ackBuzzer());
 });
 
+// Device-initiated silence (button press on ESP8266 while buzzer is sounding).
+// No admin auth — equivalent in trust to /control/ring which the same device calls.
+app.post("/api/device/control/silence", (_req, res) => {
+  res.json(ackBuzzer());
+});
+
 app.post("/api/device/control/reset", async (req, res) => {
   if (!(await requireAdmin(req, res))) return;
   res.json(resetBuzzer());
