@@ -1,0 +1,131 @@
+(push notification)
+
+🧠 FLOW SYSTEM (Simple)
+ESP8266 → API Server → Firebase (FCM) → Flutter App → 🔔 Notification
+
+➡ Bila:
+
+Button tekan
+Schedule trigger
+Emergency
+
+👉 App tetap bunyi walaupun tutup ✅
+
+🔥 STEP 1: SETUP FIREBASE (WAJIB)
+
+Pergi Firebase Console
+
+Buat:
+Create Project
+Add Android App
+Download google-services.json
+Enable:
+✅ Cloud Messaging (FCM)
+🔑 STEP 2: AMBIL FCM SERVER KEY
+
+Firebase → Project Settings → Cloud Messaging
+
+Copy:
+
+Server key
+⚙️ STEP 3: BACKEND (NODE.JS) HANTAR NOTIF
+
+Install:
+
+npm install firebase-admin
+firebase.js
+import admin from "firebase-admin";
+import serviceAccount from "./serviceAccount.json" assert { type: "json" };
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount),
+});
+
+export const messaging = admin.messaging();
+🔔 API HANTAR NOTIF
+import { messaging } from "./firebase.js";
+
+export async function sendNotification(title, body) {
+  await messaging.send({
+    topic: "care_alert",
+    notification: {
+      title,
+      body,
+    },
+    android: {
+      priority: "high",
+      notification: {
+        sound: "default",
+        channelId: "high_importance_channel"
+      }
+    }
+  });
+}
+🔥 TRIGGER DARI ESP8266 EVENT
+
+Dalam route kau:
+
+router.post("/api/device/control/ring", async (req, res) => {
+
+  await sendNotification(
+    "🚨 ALERT!",
+    "Pesakit perlukan perhatian segera!"
+  );
+
+  res.json({ ok: true });
+});
+📱 STEP 4: FLUTTER SETUP
+
+Install package:
+
+firebase_core: ^latest
+firebase_messaging: ^latest
+flutter_local_notifications: ^latest
+🔌 INIT FIREBASE
+await Firebase.initializeApp();
+📲 REQUEST PERMISSION
+FirebaseMessaging messaging = FirebaseMessaging.instance;
+
+await messaging.requestPermission(
+  alert: true,
+  badge: true,
+  sound: true,
+);
+🎯 SUBSCRIBE TOPIC
+await FirebaseMessaging.instance.subscribeToTopic("care_alert");
+🔔 HANDLE NOTIFICATION (FOREGROUND)
+FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+  print("NOTIF: ${message.notification?.title}");
+});
+💣 BACKGROUND (APP TUTUP PUN MASUK)
+FirebaseMessaging.onBackgroundMessage(_handler);
+
+Future<void> _handler(RemoteMessage message) async {
+  print("BACKGROUND NOTIF");
+}
+🔊 STEP 5: BAGI BUNYI + VIBRATION (PENTING)
+
+Android:
+android/app/src/main/AndroidManifest.xml
+
+Tambah:
+
+<uses-permission android:name="android.permission.VIBRATE"/>
+Create Channel (WAJIB)
+const AndroidNotificationChannel channel = AndroidNotificationChannel(
+  'high_importance_channel',
+  'High Importance Notifications',
+  importance: Importance.max,
+  playSound: true,
+);
+🔥 RESULT AKHIR
+
+Bila ESP8266 trigger:
+
+👉 Buzzer bunyi
+👉 Server detect
+👉 Firebase hantar notif
+👉 Phone bunyi walaupun app tutup 🔔
+
+💡 PRO UPGRADE (VERY POWERFUL)
+1. 🔁 Notif ikut Worker Shift
