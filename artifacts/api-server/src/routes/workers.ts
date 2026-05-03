@@ -4,6 +4,7 @@ import { db, workersTable, clientsTable, careLogsTable, customTasksTable } from 
 import { eq, and, gte, lt } from "drizzle-orm";
 import { ADL_SCHEDULE, MEDICATION_SCHEDULES, A2PI_HOURS } from "../lib/scheduleData";
 import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
+import { requireAdmin } from "../lib/adminAuth";
 
 const router = Router();
 
@@ -83,6 +84,25 @@ router.patch("/workers/:id", async (req, res) => {
   } catch (error: any) {
     res.status(400).json({ error: error?.issues?.[0]?.message ?? "Gagal kemaskini pekerja" });
   }
+});
+
+// Admin-only: reset a worker's password back to the system default ("1111").
+// The worker will be expected to log in and change it via /tukar-katalaluan.
+router.post("/workers/:id/reset-password", async (req, res) => {
+  if (!(await requireAdmin(req, res))) return;
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [worker] = await db.select().from(workersTable).where(eq(workersTable.id, id));
+  if (!worker) { res.status(404).json({ error: "Pekerja tidak dijumpai" }); return; }
+  const newHash = await bcrypt.hash(DEFAULT_NEW_WORKER_PASSWORD, 10);
+  await db.update(workersTable).set({ passwordHash: newHash }).where(eq(workersTable.id, id));
+  res.json({
+    success: true,
+    workerId: worker.id,
+    workerName: worker.name,
+    username: worker.username,
+    tempPassword: DEFAULT_NEW_WORKER_PASSWORD,
+  });
 });
 
 router.delete("/workers/:id", async (req, res) => {

@@ -32,6 +32,7 @@ export default function AdminMore() {
     { icon: "document-text-outline", label: "Laporan Pekerja", sub: "Lihat laporan & aduan masuk", color: c.info, onPress: () => router.push("/manage/reports" as any) },
     { icon: "stats-chart-outline", label: "Laporan Himpunan", sub: "Statistik & prestasi", color: c.success, onPress: () => router.push("/manage/laporan-himpunan" as any) },
     { icon: "list-outline", label: "Log Penjagaan", sub: "Semua aktiviti penjagaan", color: c.primary, onPress: () => router.push("/manage/log-penjagaan" as any) },
+    { icon: "people-outline", label: "Urus Pekerja", sub: "Edit profil & tetap semula kata laluan", color: c.success, onPress: () => router.push("/(admin)/workers" as any) },
     { icon: "business-outline", label: "Institusi", sub: "Urus institusi & pendaftaran", color: c.info, onPress: () => router.push("/manage/institusi" as any) },
     { icon: "hardware-chip-outline", label: "Peranti & Loceng", sub: "Tetapan ESP8266", color: c.warning, onPress: () => router.push("/manage/peranti" as any) },
   ];

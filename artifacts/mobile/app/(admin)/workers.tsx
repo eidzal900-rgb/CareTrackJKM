@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { useColors } from "@/hooks/useColors";
@@ -19,6 +19,7 @@ interface Worker {
 
 export default function AdminWorkers() {
   const c = useColors();
+  const router = useRouter();
   const [items, setItems] = useState<Worker[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -58,7 +59,7 @@ export default function AdminWorkers() {
       }
       ListEmptyComponent={<EmptyState icon="people-outline" title="Belum ada pekerja" />}
       renderItem={({ item }) => (
-        <Card>
+        <Card onPress={() => router.push(`/manage/pekerja/${item.id}` as any)}>
           <View style={s.row}>
             <View style={[s.avatar, { backgroundColor: c.primary + "20" }]}>
               <Text style={[s.avatarText, { color: c.primary }]}>{item.name.charAt(0).toUpperCase()}</Text>

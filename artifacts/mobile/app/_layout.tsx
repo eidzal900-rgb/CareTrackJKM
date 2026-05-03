@@ -62,6 +62,7 @@ export default function RootLayout() {
                   <Stack.Screen name="manage/laporan-himpunan" options={{ headerShown: true, title: "Laporan Himpunan" }} />
                   <Stack.Screen name="manage/institusi" options={{ headerShown: true, title: "Institusi" }} />
                   <Stack.Screen name="manage/log-penjagaan" options={{ headerShown: true, title: "Log Penjagaan" }} />
+                  <Stack.Screen name="manage/pekerja/[id]" options={{ headerShown: true, title: "Profil Pekerja" }} />
                   <Stack.Screen name="client/[id]" options={{ headerShown: true, title: "Klien" }} />
                 </Stack>
               </AuthProvider>
