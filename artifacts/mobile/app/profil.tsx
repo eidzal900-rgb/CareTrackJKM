@@ -1,8 +1,9 @@
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { Card } from "@/components/Card";
+import { Button } from "@/components/Button";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
@@ -25,6 +26,9 @@ export default function ProfileScreen() {
   const { session } = useAuth();
   const [worker, setWorker] = useState<Worker | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editingPhone, setEditingPhone] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState("");
+  const [savingPhone, setSavingPhone] = useState(false);
 
   const load = useCallback(async () => {
     if (!session?.workerId) { setLoading(false); return; }
@@ -34,6 +38,22 @@ export default function ProfileScreen() {
     } catch {} finally { setLoading(false); }
   }, [session?.workerId]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function savePhone() {
+    if (!worker) return;
+    const trimmed = phoneDraft.trim();
+    setSavingPhone(true);
+    try {
+      const updated = await api<Worker>(`/workers/${worker.id}`, {
+        method: "PATCH",
+        body: { phone: trimmed || null },
+      });
+      setWorker(updated);
+      setEditingPhone(false);
+    } catch (e: any) {
+      Alert.alert("Gagal", e?.message || "Tidak dapat mengemaskini nombor telefon.");
+    } finally { setSavingPhone(false); }
+  }
 
   if (!session?.workerId) {
     return (
@@ -87,11 +107,46 @@ export default function ProfileScreen() {
       </Card>
       <Card>
         <Row icon="mail-outline" label="E-mel" value={worker.email} c={c} />
-        <Row icon="call-outline" label="Telefon" value={worker.phone || "—"} c={c} />
+        {editingPhone ? (
+          <View style={[s.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border, alignItems: "stretch", flexDirection: "column", gap: 8 }]}>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Ionicons name="call-outline" size={16} color={c.mutedForeground} style={{ marginRight: 10 }} />
+              <Text style={[s.rowLabel, { color: c.mutedForeground, flex: 1 }]}>Telefon</Text>
+            </View>
+            <TextInput
+              value={phoneDraft}
+              onChangeText={setPhoneDraft}
+              placeholder="01X-XXXXXXX"
+              placeholderTextColor={c.mutedForeground}
+              keyboardType="phone-pad"
+              style={[s.input, { borderColor: c.input, color: c.foreground, borderRadius: c.radius }]}
+            />
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Button title="Batal" variant="ghost" onPress={() => { setEditingPhone(false); setPhoneDraft(worker.phone || ""); }} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button title={savingPhone ? "Menyimpan..." : "Simpan"} onPress={savePhone} loading={savingPhone} />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <View style={[s.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }]}>
+            <Ionicons name="call-outline" size={16} color={c.mutedForeground} style={{ marginRight: 10 }} />
+            <Text style={[s.rowLabel, { color: c.mutedForeground }]}>Telefon</Text>
+            <Text style={[s.rowVal, { color: c.foreground, marginRight: 8 }]} numberOfLines={1}>{worker.phone || "—"}</Text>
+            <Ionicons
+              name="pencil-outline"
+              size={16}
+              color={c.primary}
+              onPress={() => { setPhoneDraft(worker.phone || ""); setEditingPhone(true); }}
+            />
+          </View>
+        )}
         <Row icon="person-outline" label="Jantina" value={GENDER[worker.gender ?? ""] ?? "—"} c={c} />
         <Row icon="shield-checkmark-outline" label="Peranan" value={ROLE[worker.role] ?? worker.role} c={c} last />
       </Card>
-      <Text style={[s.foot, { color: c.mutedForeground }]}>Untuk mengemaskini maklumat profil, sila hubungi pentadbir.</Text>
+      <Text style={[s.foot, { color: c.mutedForeground }]}>Untuk mengemaskini maklumat lain, sila hubungi pentadbir.</Text>
     </ScrollView>
   );
 }
@@ -121,4 +176,5 @@ const s = StyleSheet.create({
   h: { fontFamily: "Inter_700Bold", fontSize: 16 },
   muted: { fontFamily: "Inter_400Regular", fontSize: 13 },
   foot: { fontFamily: "Inter_400Regular", fontSize: 11, textAlign: "center", marginTop: 4 },
+  input: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10, fontFamily: "Inter_400Regular", fontSize: 15 },
 });
