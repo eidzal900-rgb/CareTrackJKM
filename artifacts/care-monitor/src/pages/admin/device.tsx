@@ -3,9 +3,12 @@ import { useLocation } from "wouter";
 import { getAuth } from "@/lib/auth";
 import AppShell from "@/components/layout/AppShell";
 import { useToast } from "@/hooks/use-toast";
-import { Cpu, Save, Wifi, WifiOff, Power, Volume2, Clock, Pin, RefreshCw } from "lucide-react";
+import { Cpu, Save, Wifi, WifiOff, Power, Volume2, Clock, Pin, RefreshCw, Bell, BellOff, RotateCcw } from "lucide-react";
 
-const BASE_URL = import.meta.env.BASE_URL;
+// Device control & sync goes to the DEPLOYED server because that is where
+// the physical ESP8266 polls. Other pages can keep talking to the local dev
+// API; only this screen needs to be in sync with the live device.
+const BASE_URL = "https://client-monitor-system-rsk--eidzal900.replit.app/";
 
 type DeviceSettings = {
   id: number;
@@ -40,8 +43,10 @@ export default function AdminDevicePage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const [settings, setSettings] = useState<DeviceSettings | null>(null);
+  const [control, setControl] = useState<{ buzzer: boolean; ack: boolean; updatedAt: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [ctrlBusy, setCtrlBusy] = useState<string | null>(null);
 
   useEffect(() => {
     if (!auth) navigate("/login");
@@ -51,16 +56,29 @@ export default function AdminDevicePage() {
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch(`${BASE_URL}api/device/settings`, { cache: "no-store" });
-      if (res.ok) setSettings(await res.json());
+      const [sRes, cRes] = await Promise.all([
+        fetch(`${BASE_URL}api/device/settings`, { cache: "no-store" }),
+        fetch(`${BASE_URL}api/device/control`, { cache: "no-store" }),
+      ]);
+      if (sRes.ok) setSettings(await sRes.json());
+      if (cRes.ok) setControl(await cRes.json());
     } finally {
       setLoading(false);
     }
   }
 
+  async function refreshControl() {
+    try {
+      const r = await fetch(`${BASE_URL}api/device/control`, { cache: "no-store" });
+      if (r.ok) setControl(await r.json());
+      const s = await fetch(`${BASE_URL}api/device/settings`, { cache: "no-store" });
+      if (s.ok) setSettings(await s.json());
+    } catch {}
+  }
+
   useEffect(() => {
     load();
-    const t = setInterval(load, 10000);
+    const t = setInterval(refreshControl, 3000);
     return () => clearInterval(t);
   }, []);
 
@@ -105,22 +123,20 @@ export default function AdminDevicePage() {
     }
   }
 
-  async function handleTest() {
+  async function callControl(action: "ring" | "ack" | "reset", title: string) {
+    setCtrlBusy(action);
     try {
-      await fetch(`${BASE_URL}api/device/control/ring`, { method: "POST" });
-      toast({ title: "Bunyi penggera dihantar ke peranti" });
-    } catch {
-      toast({ title: "Gagal hantar isyarat", variant: "destructive" });
-    }
-  }
-
-  async function handleStop() {
-    try {
-      await fetch(`${BASE_URL}api/device/control/reset`, { method: "POST" });
-      toast({ title: "Penggera dihentikan" });
-    } catch {
-      toast({ title: "Gagal hantar isyarat", variant: "destructive" });
-    }
+      const res = await fetch(`${BASE_URL}api/device/control/${action}`, {
+        method: "POST",
+        headers: { "x-admin-username": auth?.username ?? "admin" },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Gagal");
+      setControl(data);
+      toast({ title });
+    } catch (e: any) {
+      toast({ title: "Gagal hantar isyarat", description: e?.message, variant: "destructive" });
+    } finally { setCtrlBusy(null); }
   }
 
   if (loading || !settings) {
@@ -164,12 +180,42 @@ export default function AdminDevicePage() {
             <p className="text-sm font-semibold">{online ? "Peranti dalam talian" : "Peranti tidak aktif"}</p>
             <p className="text-xs text-muted-foreground">Komunikasi terakhir: {lastSeenText}</p>
           </div>
-          <div className="flex gap-2">
-            <button onClick={handleTest} className="px-3 py-1.5 rounded-lg bg-[#54b620] text-white text-xs font-semibold hover:opacity-90">
-              Uji bunyi
+        </div>
+
+        {/* Buzzer control card */}
+        <div className={`rounded-2xl border p-4 ${control?.buzzer ? "bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-900" : "bg-card"}`}>
+          <div className="flex items-center gap-3 mb-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${control?.buzzer ? "bg-red-500/15 text-red-600" : "bg-muted text-muted-foreground"}`}>
+              {control?.buzzer ? <Bell size={20} className="animate-pulse" /> : <BellOff size={20} />}
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold">Kawalan Loceng</p>
+              <p className={`text-xs ${control?.buzzer ? "text-red-600 font-semibold" : "text-muted-foreground"}`}>
+                {control?.buzzer ? "🔔 Loceng sedang berbunyi" : control?.ack ? "✓ Loceng disenyapkan" : "Loceng senyap"}
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              onClick={() => callControl("ring", "Loceng dibunyikan")}
+              disabled={ctrlBusy !== null}
+              className="px-3 py-2 rounded-lg bg-[#54b620] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-40 inline-flex items-center justify-center gap-1.5"
+            >
+              <Bell size={14} /> Bunyi
             </button>
-            <button onClick={handleStop} className="px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-muted/40">
-              Henti
+            <button
+              onClick={() => callControl("ack", "Loceng disenyapkan")}
+              disabled={ctrlBusy !== null}
+              className="px-3 py-2 rounded-lg bg-orange-500 text-white text-xs font-semibold hover:opacity-90 disabled:opacity-40 inline-flex items-center justify-center gap-1.5"
+            >
+              <BellOff size={14} /> Senyapkan
+            </button>
+            <button
+              onClick={() => callControl("reset", "Reset")}
+              disabled={ctrlBusy !== null}
+              className="px-3 py-2 rounded-lg border text-xs font-semibold hover:bg-muted/40 disabled:opacity-40 inline-flex items-center justify-center gap-1.5"
+            >
+              <RotateCcw size={14} /> Reset
             </button>
           </div>
         </div>
