@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db, workersTable, adminCredentialsTable, institutionsTable } from "@workspace/db";
+import { getAdminContext } from "../lib/adminAuth";
 
 const router: IRouter = Router();
 
@@ -98,6 +99,30 @@ router.post("/auth/login", async (req, res) => {
     institutionId: worker.institutionId ?? null,
     institutionName: workerInstitutionName,
   });
+});
+
+// List admin accounts (for super-admin: all; for institution-admin: just self).
+router.get("/admins", async (req, res) => {
+  const ctx = await getAdminContext(req);
+  if (!ctx) { res.status(401).json({ error: "Tidak disahkan" }); return; }
+  const rows = await db
+    .select({
+      id: adminCredentialsTable.id,
+      username: adminCredentialsTable.username,
+      institutionId: adminCredentialsTable.institutionId,
+      updatedAt: adminCredentialsTable.updatedAt,
+    })
+    .from(adminCredentialsTable);
+  const filtered = ctx.isSuperAdmin
+    ? rows
+    : rows.filter(r => r.institutionId === ctx.institutionId);
+  res.json(filtered.map(r => ({
+    id: r.id,
+    username: r.username,
+    institutionId: r.institutionId,
+    isSuperAdmin: r.institutionId == null,
+    updatedAt: r.updatedAt.toISOString(),
+  })));
 });
 
 // Public admin self-registration via institution code. One admin per institution.

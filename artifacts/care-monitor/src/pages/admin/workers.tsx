@@ -65,6 +65,18 @@ export default function AdminWorkers() {
   const [adminForm, setAdminForm] = useState<AdminRegForm>(emptyAdminForm);
   const [registeringAdmin, setRegisteringAdmin] = useState(false);
   const [adminsByInst, setAdminsByInst] = useState<Record<number, boolean>>({});
+  const [admins, setAdmins] = useState<Array<{ id: number; username: string; institutionId: number | null; isSuperAdmin: boolean }>>([]);
+
+  useEffect(() => {
+    if (auth?.role !== "admin") return;
+    (async () => {
+      try {
+        const r = await fetch(`${BASE_URL}api/admins`, { headers: authHeaders() });
+        if (!r.ok) return;
+        setAdmins(await r.json());
+      } catch { /* ignore */ }
+    })();
+  }, [auth?.role, registeringAdmin]);
 
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -89,6 +101,11 @@ export default function AdminWorkers() {
     if (!isSuperAdmin || filterInstId === "all") return workers;
     return workers.filter(w => (w as any).institutionId === filterInstId);
   }, [workers, filterInstId, isSuperAdmin]);
+
+  const filteredAdmins = useMemo(() => {
+    if (!isSuperAdmin || filterInstId === "all") return admins;
+    return admins.filter(a => a.institutionId === filterInstId);
+  }, [admins, filterInstId, isSuperAdmin]);
 
   const instNameById = useMemo(() => {
     const m = new Map<number, string>();
@@ -202,7 +219,7 @@ export default function AdminWorkers() {
           <div>
             <h1 className="text-2xl font-bold text-foreground">Pengurusan Pekerja</h1>
             <p className="text-muted-foreground text-sm mt-0.5">
-              {filteredWorkers.length} pekerja{isSuperAdmin && filterInstId !== "all" ? ` di ${instNameById.get(filterInstId as number) ?? ""}` : " berdaftar"}
+              {filteredAdmins.length} pentadbir · {filteredWorkers.length} pekerja{isSuperAdmin && filterInstId !== "all" ? ` di ${instNameById.get(filterInstId as number) ?? ""}` : " berdaftar"}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -251,7 +268,7 @@ export default function AdminWorkers() {
               <div key={i} className="h-20 bg-muted rounded-xl animate-pulse" />
             ))}
           </div>
-        ) : filteredWorkers.length === 0 ? (
+        ) : filteredWorkers.length === 0 && filteredAdmins.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
             <User size={40} className="mx-auto mb-3 opacity-30" />
             <p className="font-medium">Tiada pekerja</p>
@@ -260,6 +277,31 @@ export default function AdminWorkers() {
         ) : (
           <div className="bg-card border border-card-border rounded-xl shadow-sm overflow-hidden">
             <div className="divide-y divide-border">
+              {filteredAdmins.map(a => (
+                <div key={`admin-${a.id}`} className="flex items-center gap-4 px-5 py-4 bg-[#54b620]/5">
+                  <div className="w-10 h-10 bg-[#54b620]/15 rounded-full flex items-center justify-center shrink-0">
+                    <Shield size={16} className="text-[#54b620]" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-medium text-foreground">{a.username}</p>
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-[#54b620]/15 text-[#54b620]">
+                        {a.isSuperAdmin ? "Pentadbir Utama" : "Pentadbir"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-4 mt-1 flex-wrap">
+                      {isSuperAdmin && a.institutionId != null && (
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Building2 size={11} /> {instNameById.get(a.institutionId) ?? `#${a.institutionId}`}
+                        </span>
+                      )}
+                      {a.isSuperAdmin && (
+                        <span className="text-xs text-muted-foreground">Akses semua institusi</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
               {filteredWorkers.map(w => (
                 <div key={w.id} className="flex items-center gap-4 px-5 py-4">
                   <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
