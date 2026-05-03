@@ -11,7 +11,6 @@ export default function ChangePasswordScreen() {
   const c = useColors();
   const router = useRouter();
   const { session, signOut } = useAuth();
-  const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,14 +19,13 @@ export default function ChangePasswordScreen() {
     if (!session) { router.replace("/login"); return; }
     if (next.length < 4) { Alert.alert("Tidak sah", "Kata laluan baharu mestilah sekurang-kurangnya 4 aksara."); return; }
     if (next !== confirm) { Alert.alert("Tidak sepadan", "Kata laluan baharu tidak sepadan."); return; }
-    if (next === current) { Alert.alert("Tidak sah", "Kata laluan baharu mestilah berbeza."); return; }
     const username = session.username || (session.workerId ? null : "admin");
     if (!username) { Alert.alert("Sesi tidak sah", "Sila log masuk semula."); await signOut(); router.replace("/login"); return; }
     setBusy(true);
     try {
       await api("/auth/change-password", {
         method: "POST",
-        body: { username, currentPassword: current, newPassword: next },
+        body: { username, newPassword: next },
       });
       Alert.alert("Berjaya", "Kata laluan ditukar. Sila log masuk semula.");
       await signOut();
@@ -43,11 +41,7 @@ export default function ChangePasswordScreen() {
         <Text style={[s.h, { color: c.foreground }]}>Tukar Kata Laluan</Text>
         <Text style={[s.sub, { color: c.mutedForeground }]}>Akaun: {session?.workerName ?? "Pentadbir"} ({session?.username ?? "admin"})</Text>
 
-        <Text style={[s.label, { color: c.foreground, marginTop: 16 }]}>Kata laluan semasa</Text>
-        <TextInput value={current} onChangeText={setCurrent} secureTextEntry placeholder="••••" placeholderTextColor={c.mutedForeground}
-          style={[s.input, { borderColor: c.input, color: c.foreground, borderRadius: c.radius }]} />
-
-        <Text style={[s.label, { color: c.foreground, marginTop: 12 }]}>Kata laluan baharu</Text>
+        <Text style={[s.label, { color: c.foreground, marginTop: 16 }]}>Kata laluan baharu</Text>
         <TextInput value={next} onChangeText={setNext} secureTextEntry placeholder="Min. 4 aksara" placeholderTextColor={c.mutedForeground}
           style={[s.input, { borderColor: c.input, color: c.foreground, borderRadius: c.radius }]} />
 
@@ -56,7 +50,7 @@ export default function ChangePasswordScreen() {
           style={[s.input, { borderColor: c.input, color: c.foreground, borderRadius: c.radius }]} />
 
         <View style={{ height: 14 }} />
-        <Button title={busy ? "Menukar..." : "Simpan Kata Laluan Baharu"} onPress={submit} loading={busy} disabled={!current || !next || !confirm} />
+        <Button title={busy ? "Menukar..." : "Simpan Kata Laluan Baharu"} onPress={submit} loading={busy} disabled={!next || !confirm} />
         <View style={{ height: 8 }} />
         <Button title="Batal" variant="ghost" onPress={() => router.back()} />
       </Card>
