@@ -332,18 +332,6 @@ export default function AdminDashboard() {
               <Radio size={14} />
               {!deviceOnline ? "Peranti luar talian" : deviceState.buzzer ? "Alarm aktif" : deviceState.ack ? "Ack dihantar" : "Peranti sedia"}
             </div>
-            <button onClick={() => sendDevice("/control", { buzzer: true, ack: false }, "Alarm dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 bg-destructive text-destructive-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-destructive/90 disabled:opacity-50">
-              <Siren size={14} />
-              Trigger Alarm
-            </button>
-            <button onClick={() => sendDevice("/control", { buzzer: false, ack: true }, "ACK dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
-              <BellOff size={14} />
-              ACK
-            </button>
-            <button onClick={() => sendDevice("/control", { buzzer: false, ack: false }, "Peranti direset")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
-              <RefreshCw size={14} />
-              Reset
-            </button>
           </div>
         </div>
 
