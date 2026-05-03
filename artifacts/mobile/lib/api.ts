@@ -1,6 +1,8 @@
 import Constants from "expo-constants";
 
 const ENV_DOMAIN =
+  (process.env.EXPO_PUBLIC_API_DOMAIN as string | undefined) ||
+  ((Constants?.expoConfig as any)?.extra?.EXPO_PUBLIC_API_DOMAIN as string | undefined) ||
   (process.env.EXPO_PUBLIC_DOMAIN as string | undefined) ||
   ((Constants?.expoConfig as any)?.extra?.EXPO_PUBLIC_DOMAIN as string | undefined);
 
