@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Users, UserCheck, ClipboardList, CheckCircle, Clock, XCircle,
   MessageSquareWarning, AlertTriangle, MessageSquare, Check,
-  Megaphone, Trash2, Send, Siren, BellOff, RefreshCw, Radio,
+  Megaphone, Trash2, Send, Radio,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -68,7 +68,6 @@ export default function AdminDashboard() {
   const { toast } = useToast();
   const [deviceState, setDeviceState] = useState<DeviceState>({ buzzer: false, ack: false, updatedAt: new Date().toISOString() });
   const [deviceOnline, setDeviceOnline] = useState(false);
-  const [deviceBusy, setDeviceBusy] = useState(false);
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [annAudience, setAnnAudience] = useState<"all" | "current_shift" | "workers" | "nurses">("all");
@@ -95,24 +94,6 @@ export default function AdminDashboard() {
     if (a === "workers") return "Pekerja Sahaja";
     if (a === "nurses") return "Jururawat Sahaja";
     return "Semua Staf";
-  };
-
-  const sendDevice = async (path: string, body?: object, okText?: string) => {
-    setDeviceBusy(true);
-    try {
-      const res = await fetch(`${BASE_URL}api/device${path}`, {
-        method: "POST",
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!res.ok) throw new Error("request failed");
-      setDeviceState(await res.json());
-      toast({ title: okText ?? "Berjaya" });
-    } catch {
-      toast({ title: "Gagal sambung ke peranti", variant: "destructive" });
-    } finally {
-      setDeviceBusy(false);
-    }
   };
 
   useEffect(() => {
@@ -332,18 +313,6 @@ export default function AdminDashboard() {
               <Radio size={14} />
               {!deviceOnline ? "Peranti luar talian" : deviceState.buzzer ? "Alarm aktif" : deviceState.ack ? "Ack dihantar" : "Peranti sedia"}
             </div>
-            <button onClick={() => sendDevice("/control", { buzzer: true, ack: false }, "Alarm dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 bg-destructive text-destructive-foreground px-3 py-2 rounded-lg text-sm font-medium hover:bg-destructive/90 disabled:opacity-50">
-              <Siren size={14} />
-              Trigger Alarm
-            </button>
-            <button onClick={() => sendDevice("/control", { buzzer: false, ack: true }, "ACK dihantar ke peranti")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
-              <BellOff size={14} />
-              ACK
-            </button>
-            <button onClick={() => sendDevice("/control", { buzzer: false, ack: false }, "Peranti direset")} disabled={deviceBusy} className="flex items-center gap-1.5 border border-border px-3 py-2 rounded-lg text-sm font-medium hover:bg-muted disabled:opacity-50">
-              <RefreshCw size={14} />
-              Reset
-            </button>
           </div>
         </div>
 
