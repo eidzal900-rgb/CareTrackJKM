@@ -99,8 +99,7 @@ export default function LoginPage() {
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              <div className="flex items-center justify-between mt-1.5">
-                <p className="text-xs text-muted-foreground">Kata laluan asal: <span className="font-mono font-semibold">1111</span></p>
+              <div className="flex items-center justify-end mt-1.5">
                 <button
                   type="button"
                   onClick={() => navigate("/lupa-katalaluan")}
