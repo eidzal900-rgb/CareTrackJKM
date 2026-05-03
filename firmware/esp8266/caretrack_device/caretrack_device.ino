@@ -92,7 +92,6 @@ bool apiRequest(const String& path, const String& method, const String& body, St
   if (WiFi.status() != WL_CONNECTED) return false;
 
   client.setInsecure();
-  client.setBufferSizes(512, 512);
   HTTPClient http;
 
   if (!http.begin(client, apiUrl(path))) return false;
