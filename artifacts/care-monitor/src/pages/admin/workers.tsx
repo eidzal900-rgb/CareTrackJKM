@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { getAuth } from "@/lib/auth";
 import AppShell from "@/components/layout/AppShell";
@@ -11,7 +11,22 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, Phone, Mail, User, CheckCircle, XCircle } from "lucide-react";
+import { Plus, Pencil, Trash2, Phone, Mail, User, CheckCircle, XCircle, Shield, Building2 } from "lucide-react";
+
+const BASE_URL = import.meta.env.BASE_URL;
+
+function authHeaders(): Record<string, string> {
+  const auth = getAuth();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (!auth) return headers;
+  if (auth.username) headers["x-admin-username"] = auth.username;
+  if (auth.workerId) headers["x-worker-id"] = String(auth.workerId);
+  return headers;
+}
+
+interface Institution { id: number; name: string; code: string; }
+interface AdminRegForm { institutionId: number | null; username: string; password: string; }
+const emptyAdminForm: AdminRegForm = { institutionId: null, username: "", password: "" };
 
 interface WorkerForm {
   name: string;
@@ -42,6 +57,91 @@ export default function AdminWorkers() {
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState<WorkerForm>(emptyForm);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
+
+  const isSuperAdmin = auth?.role === "admin" && (auth as any)?.institutionId == null;
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
+  const [filterInstId, setFilterInstId] = useState<number | "all">("all");
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [adminForm, setAdminForm] = useState<AdminRegForm>(emptyAdminForm);
+  const [registeringAdmin, setRegisteringAdmin] = useState(false);
+  const [adminsByInst, setAdminsByInst] = useState<Record<number, boolean>>({});
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    (async () => {
+      try {
+        const res = await fetch(`${BASE_URL}api/institutions`, { headers: authHeaders() });
+        if (!res.ok) return;
+        const list: Institution[] = await res.json();
+        setInstitutions(list);
+        const stats = await Promise.all(list.map(async i => {
+          const r = await fetch(`${BASE_URL}api/institutions/${i.id}/stats`, { headers: authHeaders() });
+          if (!r.ok) return [i.id, false] as const;
+          const j = await r.json();
+          return [i.id, (j.adminCount ?? 0) > 0] as const;
+        }));
+        setAdminsByInst(Object.fromEntries(stats));
+      } catch { /* ignore */ }
+    })();
+  }, [isSuperAdmin]);
+
+  const filteredWorkers = useMemo(() => {
+    if (!isSuperAdmin || filterInstId === "all") return workers;
+    return workers.filter(w => (w as any).institutionId === filterInstId);
+  }, [workers, filterInstId, isSuperAdmin]);
+
+  const instNameById = useMemo(() => {
+    const m = new Map<number, string>();
+    institutions.forEach(i => m.set(i.id, i.name));
+    return m;
+  }, [institutions]);
+
+  const adminEligibleInstitutions = useMemo(() => {
+    if (filterInstId === "all") return institutions.filter(i => !adminsByInst[i.id]);
+    return institutions.filter(i => i.id === filterInstId && !adminsByInst[i.id]);
+  }, [institutions, filterInstId, adminsByInst]);
+
+  const openRegisterAdmin = () => {
+    const preselect = filterInstId !== "all" ? (filterInstId as number) : (adminEligibleInstitutions[0]?.id ?? null);
+    setAdminForm({ ...emptyAdminForm, institutionId: preselect });
+    setShowAdminModal(true);
+  };
+
+  const handleRegisterAdmin = async () => {
+    if (!adminForm.institutionId) {
+      toast({ title: "Sila pilih institusi", variant: "destructive" }); return;
+    }
+    if (adminForm.username.trim().length < 3) {
+      toast({ title: "Nama pengguna minimum 3 aksara", variant: "destructive" }); return;
+    }
+    if (adminForm.password.length < 6) {
+      toast({ title: "Kata laluan minimum 6 aksara", variant: "destructive" }); return;
+    }
+    const inst = institutions.find(i => i.id === adminForm.institutionId);
+    if (!inst) return;
+    setRegisteringAdmin(true);
+    try {
+      const res = await fetch(`${BASE_URL}api/auth/register-admin`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institutionCode: inst.code,
+          username: adminForm.username.trim(),
+          password: adminForm.password,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({ title: data.error ?? "Gagal daftar pentadbir", variant: "destructive" });
+        return;
+      }
+      setAdminsByInst(s => ({ ...s, [inst.id]: true }));
+      setShowAdminModal(false);
+      toast({ title: `Pentadbir untuk ${inst.name} berjaya didaftarkan` });
+    } finally {
+      setRegisteringAdmin(false);
+    }
+  };
 
   const openCreate = () => {
     setEditId(null);
@@ -98,19 +198,52 @@ export default function AdminWorkers() {
   return (
     <AppShell>
       <div className="p-6 max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
           <div>
             <h1 className="text-2xl font-bold text-foreground">Pengurusan Pekerja</h1>
-            <p className="text-muted-foreground text-sm mt-0.5">{workers.length} pekerja berdaftar</p>
+            <p className="text-muted-foreground text-sm mt-0.5">
+              {filteredWorkers.length} pekerja{isSuperAdmin && filterInstId !== "all" ? ` di ${instNameById.get(filterInstId as number) ?? ""}` : " berdaftar"}
+            </p>
           </div>
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
-          >
-            <Plus size={16} />
-            Tambah Pekerja
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {isSuperAdmin && (
+              <button
+                onClick={openRegisterAdmin}
+                disabled={adminEligibleInstitutions.length === 0}
+                className="flex items-center gap-2 bg-card border border-[#54b620] text-[#54b620] px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-[#54b620]/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title={adminEligibleInstitutions.length === 0 ? "Semua institusi sudah ada pentadbir" : "Daftar pentadbir baru"}
+              >
+                <Shield size={16} /> Daftar Pentadbir
+              </button>
+            )}
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
+            >
+              <Plus size={16} />
+              Tambah Pekerja
+            </button>
+          </div>
         </div>
+
+        {isSuperAdmin && institutions.length > 0 && (
+          <div className="mb-4 flex items-center gap-2 flex-wrap">
+            <Building2 size={14} className="text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">Tapis institusi:</span>
+            <select
+              value={filterInstId === "all" ? "all" : String(filterInstId)}
+              onChange={e => setFilterInstId(e.target.value === "all" ? "all" : Number(e.target.value))}
+              className="border border-input rounded-lg px-3 py-1.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <option value="all">Semua institusi</option>
+              {institutions.map(i => (
+                <option key={i.id} value={i.id}>
+                  {i.name}{adminsByInst[i.id] ? " ✓ ada pentadbir" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {isLoading ? (
           <div className="space-y-3">
@@ -118,16 +251,16 @@ export default function AdminWorkers() {
               <div key={i} className="h-20 bg-muted rounded-xl animate-pulse" />
             ))}
           </div>
-        ) : workers.length === 0 ? (
+        ) : filteredWorkers.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
             <User size={40} className="mx-auto mb-3 opacity-30" />
             <p className="font-medium">Tiada pekerja</p>
-            <p className="text-sm mt-1">Tambah pekerja pertama anda</p>
+            <p className="text-sm mt-1">{isSuperAdmin && filterInstId !== "all" ? "Tiada pekerja untuk institusi ini" : "Tambah pekerja pertama anda"}</p>
           </div>
         ) : (
           <div className="bg-card border border-card-border rounded-xl shadow-sm overflow-hidden">
             <div className="divide-y divide-border">
-              {workers.map(w => (
+              {filteredWorkers.map(w => (
                 <div key={w.id} className="flex items-center gap-4 px-5 py-4">
                   <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
                     <span className="text-primary font-semibold text-sm">{w.name[0]}</span>
@@ -140,13 +273,18 @@ export default function AdminWorkers() {
                       </span>
                       <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full capitalize">{w.role}</span>
                     </div>
-                    <div className="flex items-center gap-4 mt-1">
+                    <div className="flex items-center gap-4 mt-1 flex-wrap">
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Mail size={11} /> {w.email}
                       </span>
                       {w.phone && (
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Phone size={11} /> {w.phone}
+                        </span>
+                      )}
+                      {isSuperAdmin && (w as any).institutionId != null && (
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Building2 size={11} /> {instNameById.get((w as any).institutionId) ?? `#${(w as any).institutionId}`}
                         </span>
                       )}
                     </div>
@@ -247,6 +385,70 @@ export default function AdminWorkers() {
                   className="flex-1 bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   {editId ? "Kemaskini" : "Tambah"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Register admin modal */}
+        {showAdminModal && (
+          <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-card sm:rounded-2xl rounded-t-2xl shadow-xl border border-card-border w-full max-w-md flex flex-col max-h-[95vh]">
+              <div className="px-6 pt-5 pb-3 border-b border-border flex items-center justify-between">
+                <h2 className="text-lg font-semibold flex items-center gap-2"><Shield size={18} className="text-[#54b620]" /> Daftar Pentadbir</h2>
+                <button onClick={() => setShowAdminModal(false)} className="text-muted-foreground hover:text-foreground text-2xl leading-none px-2 -mr-2">×</button>
+              </div>
+              <div className="px-6 py-4 overflow-y-auto flex-1 space-y-4">
+                <p className="text-xs text-muted-foreground">
+                  Setiap institusi hanya boleh ada satu pentadbir. Pentadbir baru akan dapat akses penuh kepada institusi yang dipilih sahaja.
+                </p>
+                <div>
+                  <label className="block text-sm font-medium mb-1.5">Institusi</label>
+                  <select
+                    value={adminForm.institutionId ? String(adminForm.institutionId) : ""}
+                    onChange={e => setAdminForm(f => ({ ...f, institutionId: e.target.value ? Number(e.target.value) : null }))}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="">-- Pilih institusi --</option>
+                    {adminEligibleInstitutions.map(i => (
+                      <option key={i.id} value={i.id}>{i.name}</option>
+                    ))}
+                  </select>
+                  {adminEligibleInstitutions.length === 0 && (
+                    <p className="text-xs text-destructive mt-1">Semua institusi sudah ada pentadbir.</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1.5">Nama pengguna</label>
+                  <input
+                    value={adminForm.username}
+                    onChange={e => setAdminForm(f => ({ ...f, username: e.target.value }))}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    placeholder="cth: admin_kemumin"
+                    autoComplete="off"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1.5">Kata laluan</label>
+                  <input
+                    type="password"
+                    value={adminForm.password}
+                    onChange={e => setAdminForm(f => ({ ...f, password: e.target.value }))}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    placeholder="Minimum 6 aksara"
+                    autoComplete="new-password"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-3 px-6 py-4 border-t border-border bg-card sm:rounded-b-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+                <button onClick={() => setShowAdminModal(false)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+                <button
+                  onClick={handleRegisterAdmin}
+                  disabled={registeringAdmin || adminEligibleInstitutions.length === 0}
+                  className="flex-1 bg-[#54b620] text-white rounded-lg py-2.5 text-sm font-medium hover:bg-[#4aa31c] disabled:opacity-50"
+                >
+                  {registeringAdmin ? "Mendaftar..." : "Daftar Pentadbir"}
                 </button>
               </div>
             </div>

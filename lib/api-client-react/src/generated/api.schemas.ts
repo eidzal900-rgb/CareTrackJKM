@@ -22,6 +22,8 @@ export interface Worker {
   isOnline: boolean;
   /** @nullable */
   shiftStartedAt?: string | null;
+  /** @nullable */
+  institutionId?: number | null;
   createdAt: string;
 }
 

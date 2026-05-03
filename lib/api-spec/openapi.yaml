@@ -408,6 +408,8 @@ components:
           type: boolean
         shiftStartedAt:
           type: ["string", "null"]
+        institutionId:
+          type: ["integer", "null"]
         createdAt:
           type: string
       required:

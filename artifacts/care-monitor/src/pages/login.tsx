@@ -156,16 +156,6 @@ export default function LoginPage() {
               Daftar di sini
             </button>
           </p>
-          <p className="text-sm text-muted-foreground">
-            Pentadbir baru?{" "}
-            <button
-              type="button"
-              onClick={() => navigate("/daftar-admin")}
-              className="text-[#54b620] font-semibold hover:underline"
-            >
-              Daftar pentadbir
-            </button>
-          </p>
           <p className="text-xs text-muted-foreground">CareTrack RSK — Sistem Pemantauan Penjagaan Klien</p>
         </div>
       </div>
