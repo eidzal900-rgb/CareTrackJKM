@@ -138,28 +138,6 @@ export default function EditWorker() {
     } finally { setResetting(false); }
   }
 
-  function confirmDelete() {
-    if (!worker) return;
-    confirmAction(
-      "Padam Pekerja",
-      `Padam ${worker.name} secara kekal? Tindakan ini tidak boleh dibatalkan.`,
-      doDelete,
-      "Padam",
-    );
-  }
-  async function doDelete() {
-    try {
-      await api(`/workers/${workerId}`, {
-        method: "DELETE",
-        adminUsername: session?.username,
-        workerId: session?.workerId ?? null,
-      });
-      router.back();
-    } catch (e: any) {
-      notify("Gagal", e?.message || "Tidak dapat padam.");
-    }
-  }
-
   if (loading) {
     return <View style={[s.center, { backgroundColor: c.background }]}><ActivityIndicator color={c.primary} /></View>;
   }
@@ -254,19 +232,6 @@ export default function EditWorker() {
           {resetting ? <ActivityIndicator color={c.warning} /> : <Ionicons name="chevron-forward" size={20} color={c.mutedForeground} />}
         </Pressable>
 
-        {!isAdmin && (
-          <Pressable onPress={confirmDelete}
-            style={[s.action, { borderColor: c.border, marginTop: 8 }]}>
-            <View style={[s.iconWrap, { backgroundColor: c.destructive + "20" }]}>
-              <Ionicons name="trash-outline" size={20} color={c.destructive} />
-            </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={[s.actionTitle, { color: c.destructive }]}>Padam Pekerja</Text>
-              <Text style={[s.muted, { color: c.mutedForeground }]}>Padam akaun ini secara kekal.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={c.mutedForeground} />
-          </Pressable>
-        )}
       </Card>
     </ScrollView>
     <Toast visible={!!toast} message={toast ?? ""} onHide={() => setToast(null)} />
