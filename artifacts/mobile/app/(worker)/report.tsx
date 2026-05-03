@@ -186,14 +186,14 @@ export default function WorkerReport() {
           />
         </View>
 
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
           {editId ? (
             <View style={{ flex: 1 }}>
               <Button title="Batal" variant="ghost" onPress={reset} />
             </View>
           ) : null}
-          <View style={{ flex: editId ? 1 : 0, ...(editId ? {} : { width: "100%" }) }}>
-            <Button title={editId ? "Kemaskini" : "SEND"} onPress={submit} loading={busy} />
+          <View style={editId ? { flex: 1 } : { alignSelf: "flex-start" }}>
+            <Button title={editId ? "Kemaskini" : "Hantar"} onPress={submit} loading={busy} />
           </View>
         </View>
 

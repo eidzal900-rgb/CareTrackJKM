@@ -1,0 +1,258 @@
+#include <ESP8266WiFi.h>
+#include <WiFiClientSecure.h>
+#include <ESP8266HTTPClient.h>
+#include <ArduinoJson.h>
+#include <NTPClient.h>
+#include <WiFiUdp.h>
+
+// ================= WIFI FAILOVER =================
+struct WiFiNetwork {
+  const char* ssid;
+  const char* pass;
+};
+
+WiFiNetwork networks[] = {
+  {"pkm", "abcd@12345"},     
+  {"Galaxy A71 7FE2", "1234567890"}, 
+  {"Open_WiFi", ""}          
+};
+
+const int totalNetworks = sizeof(networks) / sizeof(networks[0]);
+
+int currentNetwork = 0;
+unsigned long lastReconnectAttempt = 0;
+const long reconnectInterval = 10000;
+
+// ================= CARETRACK SERVER =================
+const char* apiHost = "client-monitor-system-rsk--eidzal900.replit.app";
+
+// ================= PIN =================
+#define BUZZER D5
+#define BUTTON D3
+
+WiFiClientSecure client;
+
+// ================= TIME =================
+WiFiUDP ntpUDP;
+NTPClient timeClient(ntpUDP, "pool.ntp.org", 28800, 60000);
+
+// ================= STATE =================
+bool buzzerOn = false;
+bool ackOn = false;
+
+unsigned long lastPoll = 0;
+unsigned long lastButton = 0;
+unsigned long lastBeep = 0;
+
+const unsigned long pollInterval = 1500;
+const unsigned long buttonDebounce = 350;
+
+// ================= TASK =================
+struct Task {
+  int hour;
+  int minute;
+  String type;
+  String name;
+  bool done;
+};
+
+Task schedule[] = {
+  {0, 0, "adl", "Terlentang (Midnight Position)", false},
+  {4, 0, "adl", "Mengiring Kiri", false},
+  {7, 0, "adl", "Morning Routine", false},
+  {8, 0, "med", "Terlentang & Morning Medication 1", false},
+  {12, 0, "adl", "Mengiring Kanan", false},
+  {12, 0, "med", "Lunch Medication", false},
+  {15, 0, "med", "Medication 2", false},
+  {16, 0, "adl", "Terlentang Afternoon Position", false},
+  {20, 0, "med", "Night Medication", false},
+  {20, 0, "adl", "Mengiring kiri (Comfort Position)", false},
+  {23, 0, "med", "Medication 3", false}
+};
+
+String lastTimeKey = "";
+
+// ================= URL =================
+String apiUrl(const String& path) {
+  return "https://" + String(apiHost) + path;
+}
+
+// ================= WIFI CORE =================
+void connectToWiFi(int index) {
+  Serial.println("\nConnecting to: " + String(networks[index].ssid));
+
+  WiFi.disconnect();
+  delay(200);
+
+  if (strlen(networks[index].pass) == 0)
+    WiFi.begin(networks[index].ssid);
+  else
+    WiFi.begin(networks[index].ssid, networks[index].pass);
+
+  // Tunggu connection max 5 saat
+  unsigned long start = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < 5000) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\nConnected! IP: " + WiFi.localIP().toString());
+  } else {
+    Serial.println("\nFailed to connect.");
+  }
+}
+
+void handleWiFi() {
+  if (WiFi.status() == WL_CONNECTED) return;
+
+  unsigned long now = millis();
+
+  if (now - lastReconnectAttempt >= reconnectInterval) {
+    lastReconnectAttempt = now;
+
+    Serial.println("WiFi lost! Switching network...");
+
+    currentNetwork++;
+    if (currentNetwork >= totalNetworks) currentNetwork = 0;
+
+    connectToWiFi(currentNetwork);
+  }
+}
+
+// ================= API =================
+bool apiRequest(const String& path, const String& method, const String& body, String& response) {
+  if (WiFi.status() != WL_CONNECTED) return false;
+
+  client.setInsecure();
+  HTTPClient http;
+
+  if (!http.begin(client, apiUrl(path))) return false;
+
+  http.addHeader("Content-Type", "application/json");
+  http.setTimeout(8000);
+
+  int code = -1;
+
+  if (method == "GET")        code = http.GET();
+  else if (method == "POST")  code = http.POST(body);
+  else if (method == "PATCH") code = http.PATCH(body);
+
+  if (code > 0) response = http.getString();
+
+  http.end();
+  return code >= 200 && code < 300;
+}
+
+// ================= CONTROL =================
+bool fetchControl() {
+  String response;
+  if (!apiRequest("/api/device/sync", "GET", "", response)) return false;
+
+  DynamicJsonDocument doc(1024);
+  if (deserializeJson(doc, response)) return false;
+
+  buzzerOn = doc["control"]["buzzer"] | false;
+  ackOn    = doc["control"]["ack"] | false;
+
+  if (ackOn) buzzerOn = false;
+
+  return true;
+}
+
+bool ringBuzzer() {
+  String response;
+  return apiRequest("/api/device/control/ring", "POST", "{}", response);
+}
+
+// ================= BUZZER =================
+void beepAlarm() {
+  if (millis() - lastBeep < 250) return;
+  lastBeep = millis();
+
+  tone(BUZZER, 1200);
+  delay(120);
+  noTone(BUZZER);
+}
+
+// ================= BUTTON =================
+void handleButton() {
+  if (digitalRead(BUTTON) != LOW) return;
+  if (millis() - lastButton < buttonDebounce) return;
+
+  lastButton = millis();
+
+  buzzerOn = true;
+  ackOn = false;
+
+  if (ringBuzzer()) {
+    Serial.println("BUTTON: ring sent");
+  } else {
+    Serial.println("BUTTON: FAILED (no WiFi)");
+  }
+}
+
+// ================= SCHEDULE =================
+void checkSchedule() {
+  if (!timeClient.isTimeSet()) return;
+
+  int h = timeClient.getHours();
+  int m = timeClient.getMinutes();
+
+  String key = String(h) + ":" + String(m);
+  if (key == lastTimeKey) return;
+  lastTimeKey = key;
+
+  for (auto &t : schedule) {
+    if (!t.done && t.hour == h && t.minute == m) {
+      t.done = true;
+      buzzerOn = true;
+      ackOn = false;
+
+      ringBuzzer();
+      Serial.println("TASK: " + t.name);
+    }
+  }
+
+  if (h == 0 && m == 0) {
+    for (auto &t : schedule) t.done = false;
+  }
+}
+
+// ================= SYNC =================
+void syncFromServer() {
+  if (!fetchControl()) return;
+
+  if (ackOn || !buzzerOn) {
+    noTone(BUZZER);
+  }
+}
+
+// ================= SETUP =================
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(BUZZER, OUTPUT);
+  pinMode(BUTTON, INPUT_PULLUP);
+
+  connectToWiFi(currentNetwork);
+
+  timeClient.begin();
+}
+
+// ================= LOOP =================
+void loop() {
+  handleWiFi();
+  timeClient.update();
+
+  handleButton();
+  checkSchedule();
+
+  if (millis() - lastPoll >= pollInterval) {
+    lastPoll = millis();
+    syncFromServer();
+  }
+
+  if (buzzerOn && !ackOn) beepAlarm();
+  else noTone(BUZZER);
+}
