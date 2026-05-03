@@ -163,3 +163,13 @@
   tr { page-break-inside: avoid; page-break-after: auto; }
   thead { display: table-header-group; }
 }
+
+/* Hide Clerk's "Development mode" floating badge */
+a[href*="clerk.com/docs/deployments"],
+a[href*="dashboard.clerk.com"][target="_blank"],
+.cl-badge,
+[class*="cl-badge"],
+[data-localization-key="badge__developmentMode"],
+[data-localization-key*="developmentMode"] {
+  display: none !important;
+}
