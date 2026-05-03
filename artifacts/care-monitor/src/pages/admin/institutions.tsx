@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { getAuth } from "@/lib/auth";
 import AppShell from "@/components/layout/AppShell";
-import { Building2, Plus, Trash2, Copy, Check, Link as LinkIcon, Users } from "lucide-react";
+import { Building2, Plus, Trash2, Copy, Check, Link as LinkIcon, Users, Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Institution {
@@ -28,7 +28,7 @@ export default function AdminInstitutionsPage() {
   const auth = getAuth();
   const { toast } = useToast();
   const [items, setItems] = useState<Institution[]>([]);
-  const [counts, setCounts] = useState<Record<number, number>>({});
+  const [counts, setCounts] = useState<Record<number, { workers: number; admins: number }>>({});
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -51,11 +51,11 @@ export default function AdminInstitutionsPage() {
         data.map(async (inst: Institution) => {
           try {
             const r = await fetch(`${BASE_URL}api/institutions/${inst.id}/stats`, { headers: authHeaders() });
-            if (!r.ok) return [inst.id, 0] as const;
+            if (!r.ok) return [inst.id, { workers: 0, admins: 0 }] as const;
             const j = await r.json();
-            return [inst.id, j.workerCount as number] as const;
+            return [inst.id, { workers: (j.workerCount as number) ?? 0, admins: (j.adminCount as number) ?? 0 }] as const;
           } catch {
-            return [inst.id, 0] as const;
+            return [inst.id, { workers: 0, admins: 0 }] as const;
           }
         }),
       );
@@ -91,9 +91,9 @@ export default function AdminInstitutionsPage() {
   }
 
   async function handleDelete(inst: Institution) {
-    const count = counts[inst.id] ?? 0;
-    const msg = count > 0
-      ? `Padam "${inst.name}"? Pekerja sedia ada (${count} orang) tidak akan dipadam, tetapi mereka tidak lagi terikat dengan institusi ini.`
+    const c = counts[inst.id] ?? { workers: 0, admins: 0 };
+    const msg = c.workers > 0
+      ? `Padam "${inst.name}"? Pekerja sedia ada (${c.workers} orang) tidak akan dipadam, tetapi mereka tidak lagi terikat dengan institusi ini.`
       : `Padam "${inst.name}"?`;
     if (!confirm(msg)) return;
     const res = await fetch(`${BASE_URL}api/institutions/${inst.id}`, {
@@ -181,7 +181,7 @@ export default function AdminInstitutionsPage() {
             <ul className="divide-y">
               {items.map((inst) => {
                 const url = buildRegisterUrl(inst.code);
-                const count = counts[inst.id] ?? 0;
+                const c = counts[inst.id] ?? { workers: 0, admins: 0 };
                 return (
                   <li key={inst.id} className="p-4 md:p-5 space-y-3">
                     <div className="flex items-start justify-between gap-3">
@@ -190,9 +190,14 @@ export default function AdminInstitutionsPage() {
                         <p className="text-xs text-muted-foreground mt-0.5">
                           Kod: <span className="font-mono">{inst.code}</span>
                         </p>
-                        <p className="text-xs text-muted-foreground mt-0.5 inline-flex items-center gap-1">
-                          <Users size={12} /> {count} pekerja
-                        </p>
+                        <div className="flex items-center gap-3 mt-0.5">
+                          <p className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                            <Users size={12} /> {c.workers} pekerja
+                          </p>
+                          <p className={`text-xs inline-flex items-center gap-1 ${c.admins > 0 ? "text-[#54b620] font-medium" : "text-muted-foreground"}`}>
+                            <Shield size={12} /> {c.admins} pentadbir
+                          </p>
+                        </div>
                       </div>
                       <button
                         onClick={() => handleDelete(inst)}

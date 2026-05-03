@@ -4,7 +4,7 @@ import { db, workersTable, clientsTable, careLogsTable, customTasksTable } from 
 import { eq, and, gte, lt } from "drizzle-orm";
 import { ADL_SCHEDULE, MEDICATION_SCHEDULES, A2PI_HOURS } from "../lib/scheduleData";
 import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
-import { requireAdmin } from "../lib/adminAuth";
+import { requireAdmin, getAdminContext } from "../lib/adminAuth";
 
 const router = Router();
 
@@ -33,13 +33,19 @@ function shapeWorker(w: typeof workersTable.$inferSelect) {
   };
 }
 
-router.get("/workers", async (_req, res) => {
-  const workers = await db.select().from(workersTable).orderBy(workersTable.createdAt);
+router.get("/workers", async (req, res) => {
+  const ctx = await getAdminContext(req);
+  let q = db.select().from(workersTable).$dynamic();
+  if (ctx && !ctx.isSuperAdmin && ctx.institutionId != null) {
+    q = q.where(eq(workersTable.institutionId, ctx.institutionId));
+  }
+  const workers = await q.orderBy(workersTable.createdAt);
   res.json(workers.map(shapeWorker));
 });
 
 router.post("/workers", async (req, res) => {
   try {
+    const ctx = await getAdminContext(req);
     const body = CreateWorkerBody.parse(req.body);
     const username = await deriveUniqueUsername(body.email);
     const passwordHash = await bcrypt.hash(DEFAULT_NEW_WORKER_PASSWORD, 10);
@@ -51,6 +57,7 @@ router.post("/workers", async (req, res) => {
       role: body.role,
       username,
       passwordHash,
+      institutionId: ctx && !ctx.isSuperAdmin ? ctx.institutionId : null,
     }).returning();
     res.status(201).json(shapeWorker(worker));
   } catch (error: any) {

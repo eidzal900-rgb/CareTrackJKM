@@ -1,38 +1,9 @@
 import { Router } from "express";
 import { db, institutionsTable, workersTable, adminCredentialsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
+import { getAdminContext, requireAdmin } from "../lib/adminAuth";
 
 const router: ReturnType<typeof Router> = Router();
-
-// Same admin gate as aggregate report (header-based, matches app's threat model).
-async function requireAdmin(req: any, res: any): Promise<boolean> {
-  const adminUsername = req.header("x-admin-username");
-  if (typeof adminUsername === "string" && adminUsername.trim()) {
-    const rows = await db
-      .select()
-      .from(adminCredentialsTable)
-      .where(eq(adminCredentialsTable.username, adminUsername.trim().toLowerCase()))
-      .limit(1);
-    if (rows[0]) return true;
-  }
-  const rawId = req.header("x-worker-id");
-  const workerId = rawId ? Number(rawId) : NaN;
-  if (!Number.isInteger(workerId) || workerId <= 0) {
-    res.status(401).json({ error: "Tidak disahkan" });
-    return false;
-  }
-  const rows = await db.select().from(workersTable).where(eq(workersTable.id, workerId)).limit(1);
-  const w = rows[0];
-  if (!w || !w.isActive) {
-    res.status(401).json({ error: "Tidak disahkan" });
-    return false;
-  }
-  if (w.role !== "admin" && w.role !== "supervisor") {
-    res.status(403).json({ error: "Akses ditolak — hanya pentadbir/penyelia" });
-    return false;
-  }
-  return true;
-}
 
 function slugify(name: string): string {
   return name
@@ -60,12 +31,17 @@ async function deriveUniqueCode(name: string): Promise<string> {
 }
 
 // PUBLIC: list institutions (used by /daftar page so users can pick).
-// Returns only id/name/code — no sensitive data.
-router.get("/institutions", async (_req, res) => {
-  const rows = await db
+// If called by a non-super admin, only their own institution is returned.
+router.get("/institutions", async (req, res) => {
+  const ctx = await getAdminContext(req);
+  let query = db
     .select({ id: institutionsTable.id, name: institutionsTable.name, code: institutionsTable.code })
     .from(institutionsTable)
-    .orderBy(institutionsTable.name);
+    .$dynamic();
+  if (ctx && !ctx.isSuperAdmin && ctx.institutionId != null) {
+    query = query.where(eq(institutionsTable.id, ctx.institutionId));
+  }
+  const rows = await query.orderBy(institutionsTable.name);
   res.json(rows);
 });
 
@@ -82,15 +58,15 @@ router.get("/institutions/by-code/:code", async (req, res) => {
   res.json(rows[0]);
 });
 
-// ADMIN: create institution
+// ADMIN: create institution (super admin only)
 router.post("/institutions", async (req, res) => {
-  if (!(await requireAdmin(req, res))) return;
+  const ctx = await getAdminContext(req);
+  if (!ctx) { res.status(401).json({ error: "Tidak disahkan" }); return; }
+  if (!ctx.isSuperAdmin) { res.status(403).json({ error: "Hanya pentadbir utama boleh tambah institusi" }); return; }
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
   if (!name) { res.status(400).json({ error: "Nama institusi diperlukan" }); return; }
   if (name.length > 120) { res.status(400).json({ error: "Nama terlalu panjang (maks 120 aksara)" }); return; }
 
-  // Retry on unique-violation to handle the rare race window where two
-  // concurrent creates derive the same code between check and insert.
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = await deriveUniqueCode(name);
     try {
@@ -98,16 +74,17 @@ router.post("/institutions", async (req, res) => {
       res.status(201).json(row);
       return;
     } catch (err: any) {
-      // Postgres unique_violation = 23505. Re-derive and retry.
       if (err?.code === "23505" && attempt < 4) continue;
       throw err;
     }
   }
 });
 
-// ADMIN: delete institution. Workers under it have institution_id set to NULL by FK.
+// ADMIN: delete institution (super admin only)
 router.delete("/institutions/:id", async (req, res) => {
-  if (!(await requireAdmin(req, res))) return;
+  const ctx = await getAdminContext(req);
+  if (!ctx) { res.status(401).json({ error: "Tidak disahkan" }); return; }
+  if (!ctx.isSuperAdmin) { res.status(403).json({ error: "Hanya pentadbir utama boleh padam institusi" }); return; }
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "ID tidak sah" }); return; }
   const result = await db.delete(institutionsTable).where(eq(institutionsTable.id, id)).returning();
@@ -115,16 +92,20 @@ router.delete("/institutions/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
-// ADMIN: count workers per institution (handy for the admin page)
+// ADMIN: stats for an institution — workers + admin presence
 router.get("/institutions/:id/stats", async (req, res) => {
   if (!(await requireAdmin(req, res))) return;
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "ID tidak sah" }); return; }
-  const rows = await db
+  const [wRow] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(workersTable)
     .where(eq(workersTable.institutionId, id));
-  res.json({ workerCount: rows[0]?.count ?? 0 });
+  const [aRow] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(adminCredentialsTable)
+    .where(eq(adminCredentialsTable.institutionId, id));
+  res.json({ workerCount: wRow?.count ?? 0, adminCount: aRow?.count ?? 0 });
 });
 
 export default router;

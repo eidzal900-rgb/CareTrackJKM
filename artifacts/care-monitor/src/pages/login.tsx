@@ -33,6 +33,8 @@ export default function LoginPage() {
         workerId: data.workerId,
         workerName: data.workerName,
         username: data.username,
+        institutionId: data.institutionId ?? null,
+        institutionName: data.institutionName ?? null,
       });
       toast({ title: `Selamat datang, ${data.workerName}` });
       navigate(data.role === "admin" ? "/" : "/worker");
@@ -152,6 +154,16 @@ export default function LoginPage() {
               className="text-[#54b620] font-semibold hover:underline"
             >
               Daftar di sini
+            </button>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Pentadbir baru?{" "}
+            <button
+              type="button"
+              onClick={() => navigate("/daftar-admin")}
+              className="text-[#54b620] font-semibold hover:underline"
+            >
+              Daftar pentadbir
             </button>
           </p>
           <p className="text-xs text-muted-foreground">CareTrack RSK — Sistem Pemantauan Penjagaan Klien</p>

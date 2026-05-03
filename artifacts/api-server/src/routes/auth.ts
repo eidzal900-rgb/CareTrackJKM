@@ -47,15 +47,27 @@ router.post("/auth/login", async (req, res) => {
   }
   const uname = username.trim().toLowerCase();
 
-  // Try admin first
-  if (uname === ADMIN_USERNAME) {
-    const adminRows = await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.username, ADMIN_USERNAME)).limit(1);
-    const admin = adminRows[0];
-    if (admin && (await bcrypt.compare(password, admin.passwordHash))) {
-      res.json({ role: "admin" as const, workerId: null, workerName: "Pentadbir", username: ADMIN_USERNAME });
+  // Try admin first (any admin in admin_credentials table)
+  const adminRows = await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.username, uname)).limit(1);
+  const admin = adminRows[0];
+  if (admin) {
+    if (!(await bcrypt.compare(password, admin.passwordHash))) {
+      res.status(401).json({ error: "Username atau kata laluan salah" });
       return;
     }
-    res.status(401).json({ error: "Username atau kata laluan salah" });
+    let institutionName: string | null = null;
+    if (admin.institutionId != null) {
+      const inst = (await db.select().from(institutionsTable).where(eq(institutionsTable.id, admin.institutionId)).limit(1))[0];
+      institutionName = inst?.name ?? null;
+    }
+    res.json({
+      role: "admin" as const,
+      workerId: null,
+      workerName: institutionName ? `Pentadbir ${institutionName}` : "Pentadbir",
+      username: admin.username,
+      institutionId: admin.institutionId ?? null,
+      institutionName,
+    });
     return;
   }
 
@@ -73,11 +85,68 @@ router.post("/auth/login", async (req, res) => {
   }
   // Supervisors are treated as admin
   const effectiveRole: "admin" | "worker" = worker.role === "supervisor" ? "admin" : "worker";
+  let workerInstitutionName: string | null = null;
+  if (worker.institutionId != null) {
+    const inst = (await db.select().from(institutionsTable).where(eq(institutionsTable.id, worker.institutionId)).limit(1))[0];
+    workerInstitutionName = inst?.name ?? null;
+  }
   res.json({
     role: effectiveRole,
     workerId: worker.id,
     workerName: worker.name,
     username: worker.username,
+    institutionId: worker.institutionId ?? null,
+    institutionName: workerInstitutionName,
+  });
+});
+
+// Public admin self-registration via institution code. One admin per institution.
+router.post("/auth/register-admin", async (req, res) => {
+  const code = typeof req.body?.institutionCode === "string" ? req.body.institutionCode.trim().toLowerCase() : "";
+  const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase() : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+  if (!code) { res.status(400).json({ error: "Kod institusi diperlukan" }); return; }
+  if (!username || !/^[a-z0-9._-]{3,32}$/.test(username)) {
+    res.status(400).json({ error: "Username tidak sah (3-32 aksara, a-z 0-9 . _ -)" });
+    return;
+  }
+  if (!password || password.length < 4) {
+    res.status(400).json({ error: "Kata laluan mestilah sekurang-kurangnya 4 aksara" });
+    return;
+  }
+
+  const inst = (await db.select().from(institutionsTable).where(eq(institutionsTable.code, code)).limit(1))[0];
+  if (!inst) { res.status(404).json({ error: "Institusi tidak dijumpai" }); return; }
+
+  // Check institution doesn't already have an admin
+  const existingForInst = await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.institutionId, inst.id)).limit(1);
+  if (existingForInst.length > 0) {
+    res.status(409).json({ error: "Institusi ini sudah ada pentadbir" });
+    return;
+  }
+
+  // Check username unique
+  const existingUser = await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.username, username)).limit(1);
+  if (existingUser.length > 0) {
+    res.status(409).json({ error: "Username sudah digunakan" });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  await db.insert(adminCredentialsTable).values({
+    username,
+    passwordHash,
+    institutionId: inst.id,
+  });
+
+  res.status(201).json({
+    role: "admin" as const,
+    workerId: null,
+    workerName: `Pentadbir ${inst.name}`,
+    username,
+    institutionId: inst.id,
+    institutionName: inst.name,
   });
 });
 

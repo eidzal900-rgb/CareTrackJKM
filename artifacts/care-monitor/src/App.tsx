@@ -24,6 +24,7 @@ import WorkerClientDetail from "@/pages/worker/client-detail";
 import ProfilePage from "@/pages/profile";
 import ChangePasswordPage from "@/pages/change-password";
 import ForgotPasswordPage from "@/pages/forgot-password";
+import RegisterAdminPage from "@/pages/register-admin";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -119,6 +120,7 @@ function ClerkRoutedApp() {
         <Route path="/admin/peranti" component={AdminDevicePage} />
         <Route path="/daftar" component={RegisterIndexPage} />
         <Route path="/daftar/:code" component={RegisterPage} />
+        <Route path="/daftar-admin" component={RegisterAdminPage} />
         <Route path="/worker" component={WorkerDashboard} />
         <Route path="/worker/clients/:id" component={WorkerClientDetail} />
         <Route path="/profil" component={ProfilePage} />

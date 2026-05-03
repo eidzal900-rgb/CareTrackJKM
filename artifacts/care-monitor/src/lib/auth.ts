@@ -5,6 +5,8 @@ export interface AuthState {
   workerId: number | null;
   workerName: string | null;
   username?: string | null;
+  institutionId?: number | null;
+  institutionName?: string | null;
 }
 
 export function getAuth(): AuthState | null {
