@@ -18,20 +18,53 @@ interface DeviceSettings {
   lastSeenAt: string | null;
 }
 
+interface DeviceControl {
+  buzzer: boolean;
+  ack: boolean;
+  updatedAt: string;
+}
+
 export default function AdminPeranti() {
   const c = useColors();
   const { session } = useAuth();
   const [data, setData] = useState<DeviceSettings | null>(null);
+  const [control, setControl] = useState<DeviceControl | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [ctrlBusy, setCtrlBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const r = await api<DeviceSettings>("/device/settings");
-      setData(r);
+      const [s, ctl] = await Promise.all([
+        api<DeviceSettings>("/device/settings"),
+        api<DeviceControl>("/device/control"),
+      ]);
+      setData(s);
+      setControl(ctl);
     } catch {} finally { setLoading(false); }
   }, []);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    load();
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [load]));
+
+  async function callControl(action: "ring" | "ack" | "reset", label: string) {
+    setCtrlBusy(action);
+    try {
+      const r = await api<DeviceControl>(`/device/control/${action}`, {
+        method: "POST",
+        adminUsername: session?.username,
+        workerId: session?.workerId ?? null,
+        body: {},
+      });
+      setControl(r);
+    } catch (e: any) {
+      Alert.alert("Ralat", e?.message || `Gagal: ${label}`);
+    } finally { setCtrlBusy(null); }
+  }
+
+  const isOnline = !!data?.lastSeenAt && (Date.now() - new Date(data.lastSeenAt).getTime() < 15000);
 
   async function save() {
     if (!data) return;
@@ -67,12 +100,39 @@ export default function AdminPeranti() {
         <View style={s.rowSwitch}>
           <View style={{ flex: 1 }}>
             <Text style={[s.label, { color: c.foreground }]}>Peranti Aktif</Text>
-            <Text style={[s.sub, { color: c.mutedForeground }]}>
-              {data.lastSeenAt ? `Terakhir dilihat: ${new Date(data.lastSeenAt).toLocaleString("ms-MY")}` : "Belum bersambung"}
+            <Text style={[s.sub, { color: isOnline ? "#16a34a" : c.mutedForeground }]}>
+              {isOnline ? "● Bersambung" : (data.lastSeenAt ? `Terakhir dilihat: ${new Date(data.lastSeenAt).toLocaleString("ms-MY")}` : "Belum bersambung")}
             </Text>
           </View>
           <Switch value={data.enabled} onValueChange={(v) => setData({ ...data, enabled: v })} trackColor={{ true: c.primary }} />
         </View>
+      </Card>
+
+      <Card>
+        <Text style={[s.h, { color: c.foreground }]}>Kawalan Loceng</Text>
+        <Text style={[s.sub, { color: control?.buzzer ? "#dc2626" : c.mutedForeground, marginTop: 4 }]}>
+          {control?.buzzer ? "🔔 Loceng sedang berbunyi" : control?.ack ? "✓ Loceng disenyapkan" : "Loceng senyap"}
+        </Text>
+        <View style={{ height: 12 }} />
+        <Button
+          title="🔔 Bunyi Loceng"
+          onPress={() => callControl("ring", "Bunyi loceng")}
+          loading={ctrlBusy === "ring"}
+        />
+        <View style={{ height: 8 }} />
+        <Button
+          title="🔇 Senyapkan"
+          onPress={() => callControl("ack", "Senyapkan")}
+          loading={ctrlBusy === "ack"}
+          variant="secondary"
+        />
+        <View style={{ height: 8 }} />
+        <Button
+          title="↻ Reset"
+          onPress={() => callControl("reset", "Reset")}
+          loading={ctrlBusy === "reset"}
+          variant="ghost"
+        />
       </Card>
 
       <Card>
