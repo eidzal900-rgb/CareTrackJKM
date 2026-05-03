@@ -6,10 +6,9 @@
 #pragma once
 
 // --- Wi-Fi ----
-#define WIFI_SSID      "NamaWifiAnda"
-#define WIFI_PASSWORD  "KataLaluanWifi"
+#define WIFI_SSID      "pkm"
+#define WIFI_PASSWORD  "abcd@12345"
 
 // --- Pelayan CareTrack (tanpa "https://", tanpa "/api") ----
-// Contoh: "caretrack.replit.app"  atau  "your-app-xxxx.replit.app"
-// Boleh dapat dari $REPLIT_DOMAINS pada deployment anda.
-#define API_HOST       "your-app.replit.app"
+// Domain published anda dari Replit Deployments.
+#define API_HOST       "client-monitor-system-rsk--eidzal900.replit.app"
