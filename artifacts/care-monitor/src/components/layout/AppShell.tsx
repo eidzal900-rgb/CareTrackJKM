@@ -73,7 +73,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <Heart size={16} className="text-primary-foreground" />
         </div>
         <div>
-          <p className="font-semibold text-sidebar-foreground text-sm leading-tight">CareTrack</p>
+          <p className="font-semibold text-sidebar-foreground text-sm leading-tight">CareTrack JKM</p>
           <p className="text-xs text-muted-foreground capitalize">{auth.role === "admin" ? "Pentadbir" : `Pekerja${auth.workerName ? ` — ${auth.workerName}` : ""}`}</p>
         </div>
       </div>
@@ -136,7 +136,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </button>
           <div className="flex items-center gap-2">
             <Heart size={16} className="text-primary" />
-            <span className="font-semibold text-sm">CareTrack</span>
+            <span className="font-semibold text-sm">CareTrack JKM</span>
           </div>
           <div className="w-8" />
         </header>
