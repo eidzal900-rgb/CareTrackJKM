@@ -69,9 +69,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const Sidebar = () => (
     <aside className="flex flex-col h-full bg-sidebar border-r border-sidebar-border w-64 min-w-[256px]">
       <div className="flex items-center gap-2 px-5 py-5 border-b border-sidebar-border">
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#54b620]">
-          <Heart size={16} className="text-primary-foreground" />
-        </div>
+        <img
+          src={`${import.meta.env.BASE_URL}logo.png`}
+          alt="CareTrack JKM"
+          className="w-8 h-8 rounded-lg object-cover"
+        />
         <div>
           <p className="font-semibold text-sidebar-foreground text-sm leading-tight">CareTrack JKM</p>
           <p className="text-xs text-muted-foreground capitalize">{auth.role === "admin" ? "Pentadbir" : `Pekerja${auth.workerName ? ` — ${auth.workerName}` : ""}`}</p>
@@ -135,7 +137,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="flex items-center gap-2">
-            <Heart size={16} className="text-primary" />
+            <img
+              src={`${import.meta.env.BASE_URL}logo.png`}
+              alt="CareTrack JKM"
+              className="w-6 h-6 rounded-md object-cover"
+            />
             <span className="font-semibold text-sm">CareTrack JKM</span>
           </div>
           <div className="w-8" />
