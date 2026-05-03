@@ -2,6 +2,8 @@ import { Router } from "express";
 import { db, announcementsTable, workersTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { CreateAnnouncementBody } from "@workspace/api-zod";
+import { sendPushToAudience } from "../lib/expoPush";
+import { requireAdmin } from "../lib/adminAuth";
 
 const router = Router();
 
@@ -30,16 +32,26 @@ router.get("/announcements", async (req, res) => {
 });
 
 router.post("/announcements", async (req, res) => {
+  if (!(await requireAdmin(req, res))) return;
   const body = CreateAnnouncementBody.parse(req.body);
   const [a] = await db.insert(announcementsTable).values({
     title: body.title,
     body: body.body,
     audience: body.audience,
   }).returning();
+
+  // Fire-and-forget push notification
+  void sendPushToAudience(body.audience as any, {
+    title: `Pengumuman: ${a.title}`,
+    body: a.body.length > 140 ? a.body.slice(0, 137) + "..." : a.body,
+    data: { kind: "announcement", id: a.id },
+  });
+
   res.status(201).json(shape(a));
 });
 
 router.delete("/announcements/:id", async (req, res) => {
+  if (!(await requireAdmin(req, res))) return;
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   await db.delete(announcementsTable).where(eq(announcementsTable.id, id));

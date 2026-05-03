@@ -7,3 +7,4 @@ export * from "./reports";
 export * from "./announcements";
 export * from "./institutions";
 export * from "./deviceSettings";
+export * from "./pushTokens";

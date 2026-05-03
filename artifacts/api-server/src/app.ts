@@ -25,6 +25,8 @@ import {
 } from "./lib/deviceState";
 import { addAlert } from "./lib/alerts";
 import { startScheduler } from "./lib/scheduler";
+import { sendPushToAudience } from "./lib/expoPush";
+import { requireAdmin } from "./lib/adminAuth";
 
 const app: Express = express();
 
@@ -82,21 +84,30 @@ app.get("/api/device/control", (_req, res) => {
   res.json(getDeviceState());
 });
 
-app.post("/api/device/control", (req, res) => {
+app.post("/api/device/control", async (req, res) => {
+  if (!(await requireAdmin(req, res))) return;
   const buzzer = !!req.body?.buzzer;
   const ack = !!req.body?.ack;
   res.json(setDeviceState({ buzzer, ack }));
 });
 
 app.post("/api/device/control/ring", (_req, res) => {
-  res.json(ringBuzzer());
+  const state = ringBuzzer();
+  void sendPushToAudience("admins", {
+    title: "Loceng penjaga ditekan",
+    body: "Penghuni memerlukan bantuan. Sila semak segera.",
+    data: { kind: "ring", at: state.updatedAt },
+  });
+  res.json(state);
 });
 
-app.post("/api/device/control/ack", (_req, res) => {
+app.post("/api/device/control/ack", async (req, res) => {
+  if (!(await requireAdmin(req, res))) return;
   res.json(ackBuzzer());
 });
 
-app.post("/api/device/control/reset", (_req, res) => {
+app.post("/api/device/control/reset", async (req, res) => {
+  if (!(await requireAdmin(req, res))) return;
   res.json(resetBuzzer());
 });
 

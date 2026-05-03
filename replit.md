@@ -149,6 +149,34 @@ The OpenAPI spec at `lib/api-spec/openapi.yaml` only defines a subset of the API
 
 After codegen, `lib/api-zod/src/index.ts` must contain only `export * from "./generated/api";` (orval's zod target does not produce `api.schemas.ts`).
 
+## Mobile App (artifacts/mobile) — CareTrack Mobile
+
+Expo SDK 54 mobile app (Malay UI) at `/mobile/` with both worker + admin roles in a single binary.
+
+- **Tech:** Expo Router, AsyncStorage session, direct `fetch` (NO codegen — would wipe hand-maintained schemas).
+- **Auth:** AuthContext wraps Stack; `lib/auth.ts` persists session under key `caretrack.session.v1`. Session shape `{role, workerId, workerName, username}`. Admin login `admin/1111`; workers use email-local-part + their password.
+- **Routing structure:**
+  - `app/(worker)/` — tab group for workers (index, announcements, report, profile)
+  - `app/(admin)/` — tab group for admins (index, workers, clients, more)
+  - `app/manage/` — Stack screens reachable from admin "Lagi" menu (announcements, reports, peranti). Folder is named `manage/` not `admin/` to avoid expo-router conflict with the `(admin)` group.
+  - `app/client/[id].tsx` — client detail
+- **API:** `lib/api.ts` `api(path, {method, body, adminUsername})`. Base URL = `https://${EXPO_PUBLIC_DOMAIN}`. Sets `x-admin-username` header when `adminUsername` provided. Mobile MUST pass `session?.username` as `adminUsername` for admin-only calls (`/announcements` POST, `/device/settings` PUT, etc.).
+- **Push notifications:** `lib/push.ts` uses `expo-notifications` + `expo-device`. Gates on `Platform.OS!=='web' && Device.isDevice`. Acquires Expo push token, sends to `POST /api/push/register` with server-verified role/workerId. Unregisters on logout. Failures are silent (try/catch).
+- **Artifact config:** `artifact.toml` had `ensurePreviewReachable = "/status"` removed because Metro cold-bundle exceeds the workflow's preview health-check window and was repeatedly killing the process. Workflow is now configured without the readiness probe; Metro takes ~25-40s to bundle on first start.
+
+## Push Notifications (server side)
+
+- **Schema:** `push_tokens` table (`lib/db/src/schema/pushTokens.ts`) — `id`, `worker_id` (nullable, fk implied), `username`, `role`, `token` (unique), `platform`, `created_at`, `updated_at`. Created via raw SQL migration (no Drizzle migration file).
+- **Helpers:** `artifacts/api-server/src/lib/expoPush.ts` — `sendPushToAudience(audience, message)` and `sendPushToWorker(workerId, message)`. POSTs to `https://exp.host/--/api/v2/push/send`. Removes tokens that return `DeviceNotRegistered`.
+- **Endpoints (`routes/push.ts`):**
+  - `POST /api/push/register` — body `{token, role, workerId?, platform?}`. **Server-verified identity:** if `role==="admin"`, requires valid `x-admin-username` header (matched against `admin_credentials`). Otherwise validates `workerId` against an active `workers` row and uses that worker's role/username. Client cannot spoof `username` or `role`.
+  - `POST /api/push/unregister` — body `{token}`. Deletes the token row.
+- **Wiring:**
+  - `POST /api/announcements` (in `routes/announcements.ts`) — admin-gated via shared `requireAdmin`; on success, fires push to the announcement's audience with title `"Pengumuman: <title>"`.
+  - `POST /api/device/control/ring` (in `app.ts`) — public (firmware/worker can call); fires push to admins with title `"Loceng penjaga ditekan"`.
+  - `POST /api/device/control/ack` and `/reset` are admin-gated.
+- **Shared admin auth:** `artifacts/api-server/src/lib/adminAuth.ts` exports `requireAdmin(req,res)` (same logic as `institutions.ts` — header `x-admin-username` matched against `admin_credentials`, OR `x-worker-id` matched against active worker with role `admin|supervisor`).
+
 ## Worker Dashboard — Pending Tasks Count
 
 `GET /api/workers/:id/today-tasks` — server-side endpoint (in `workers.ts`) that returns today's **pending** schedule entries for the worker's visible clients. Applies the same shift+role+gender visibility rules as `/workers/:id/clients`. The dashboard (`artifacts/care-monitor/src/pages/worker/dashboard.tsx`) uses this directly via `useQuery` (no client-side filtering needed). Invalidated on shift toggle.

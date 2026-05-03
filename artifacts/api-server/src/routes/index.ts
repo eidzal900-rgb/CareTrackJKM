@@ -14,6 +14,7 @@ import authRouter from "./auth";
 import aggregateReportRouter from "./aggregateReport";
 import clerkBridgeRouter from "./clerkBridge";
 import institutionsRouter from "./institutions";
+import pushRouter from "./push";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(alertsRouter);
 router.use(aggregateReportRouter);
 router.use(clerkBridgeRouter);
 router.use(institutionsRouter);
+router.use(pushRouter);
 
 export default router;

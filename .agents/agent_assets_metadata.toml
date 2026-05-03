@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "jtjga1KmBMM3rIwwO4Wx2"
+uri = "file://artifacts/mobile/assets/images/icon.png"
+type = "image"
+title = "caretrack icon"
