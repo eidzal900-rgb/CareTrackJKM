@@ -9,10 +9,8 @@ export default function ChangePasswordPage() {
   const auth = getAuth();
   const [, navigate] = useLocation();
   const { toast } = useToast();
-  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -31,10 +29,6 @@ export default function ChangePasswordPage() {
       toast({ title: "Kata laluan baharu tidak sepadan", variant: "destructive" });
       return;
     }
-    if (newPassword === currentPassword) {
-      toast({ title: "Kata laluan baharu mestilah berbeza dari kata laluan semasa", variant: "destructive" });
-      return;
-    }
     setSubmitting(true);
     try {
       const username = auth.username ?? (auth.workerId ? null : "admin");
@@ -44,7 +38,7 @@ export default function ChangePasswordPage() {
         navigate("/login");
         return;
       }
-      const body = { username, currentPassword, newPassword };
+      const body = { username, newPassword };
       const res = await fetch(`${import.meta.env.BASE_URL}api/auth/change-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -94,29 +88,6 @@ export default function ChangePasswordPage() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-foreground mb-1.5">Kata Laluan Semasa</label>
-              <div className="relative">
-                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  type={showCurrent ? "text" : "password"}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  autoComplete="current-password"
-                  className="w-full border border-input rounded-lg pl-9 pr-10 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-                  disabled={submitting}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCurrent(!showCurrent)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  tabIndex={-1}
-                >
-                  {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <div>
               <label className="block text-sm font-medium text-foreground mb-1.5">Kata Laluan Baharu</label>
               <div className="relative">
                 <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -158,7 +129,7 @@ export default function ChangePasswordPage() {
             <div className="flex gap-3 pt-2">
               <button
                 type="submit"
-                disabled={!currentPassword || !newPassword || !confirmPassword || submitting}
+                disabled={!newPassword || !confirmPassword || submitting}
                 className="flex-1 text-primary-foreground rounded-xl py-2.5 font-semibold text-sm hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors bg-[#54b620]"
               >
                 {submitting ? "Menukar..." : "Simpan Kata Laluan Baharu"}

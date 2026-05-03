@@ -87,18 +87,13 @@ router.post("/auth/login", async (req, res) => {
 router.post("/auth/change-password", async (req, res) => {
   await ensureSeeded();
   const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase() : "";
-  const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
   const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
-  if (!username || !currentPassword) {
-    res.status(400).json({ error: "Username dan kata laluan semasa diperlukan" });
+  if (!username) {
+    res.status(400).json({ error: "Username diperlukan" });
     return;
   }
   if (newPassword.length < 4) {
     res.status(400).json({ error: "Kata laluan baharu mesti sekurang-kurangnya 4 aksara" });
-    return;
-  }
-  if (newPassword === currentPassword) {
-    res.status(400).json({ error: "Kata laluan baharu mestilah berbeza dari kata laluan semasa" });
     return;
   }
 
@@ -106,8 +101,8 @@ router.post("/auth/change-password", async (req, res) => {
   if (username === ADMIN_USERNAME) {
     const adminRows = await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.username, ADMIN_USERNAME)).limit(1);
     const admin = adminRows[0];
-    if (!admin || !(await bcrypt.compare(currentPassword, admin.passwordHash))) {
-      res.status(401).json({ error: "Kata laluan semasa salah" });
+    if (!admin) {
+      res.status(404).json({ error: "Akaun tidak dijumpai" });
       return;
     }
     const newHash = await bcrypt.hash(newPassword, 10);
@@ -119,13 +114,8 @@ router.post("/auth/change-password", async (req, res) => {
   // Worker path — look up by username
   const workerRows = await db.select().from(workersTable).where(eq(workersTable.username, username)).limit(1);
   const worker = workerRows[0];
-  if (!worker || !worker.passwordHash || !worker.isActive) {
-    res.status(401).json({ error: "Kata laluan semasa salah" });
-    return;
-  }
-  const ok = await bcrypt.compare(currentPassword, worker.passwordHash);
-  if (!ok) {
-    res.status(401).json({ error: "Kata laluan semasa salah" });
+  if (!worker || !worker.isActive) {
+    res.status(404).json({ error: "Akaun tidak dijumpai" });
     return;
   }
   const newHash = await bcrypt.hash(newPassword, 10);
