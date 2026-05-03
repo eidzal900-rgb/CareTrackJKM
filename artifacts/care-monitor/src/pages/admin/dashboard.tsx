@@ -177,7 +177,7 @@ export default function AdminDashboard() {
     { key: "workers" as PopupType, label: "Jumlah Pekerja Aktif", value: summary?.activeWorkers ?? 0, total: summary?.totalWorkers ?? 0, icon: <UserCheck size={20} className="text-accent" />, color: "bg-accent/10" },
     { key: "logs" as PopupType, label: "Log Hari Ini", value: summary?.logsToday ?? 0, icon: <ClipboardList size={20} className="text-chart-5" />, color: "bg-chart-5/10" },
     { key: "completed" as PopupType, label: "Selesai Hari Ini", value: summary?.completedToday ?? 0, icon: <CheckCircle size={20} className="text-green-600" />, color: "bg-green-100" },
-    { key: "pending" as PopupType, label: "Belum Dilakukan", value: summary?.pendingToday ?? 0, icon: <Clock size={20} className="text-yellow-600" />, color: "bg-yellow-100" },
+    { key: "pending" as PopupType, label: "Belum Dilakukan", value: pendingSchedule.length, icon: <Clock size={20} className="text-yellow-600" />, color: "bg-yellow-100" },
     { key: "missed" as PopupType, label: "Terlepas", value: summary?.missedToday ?? 0, icon: <XCircle size={20} className="text-destructive" />, color: "bg-red-100" },
   ];
 
