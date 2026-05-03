@@ -5,9 +5,24 @@
 #include <NTPClient.h>
 #include <WiFiUdp.h>
 
-// ================= WIFI =================
-const char* ssid = "pkm";
-const char* pass = "abcd@12345";
+// ================= WIFI FAILOVER =================
+struct WiFiNetwork {
+  const char* ssid;
+  const char* pass;
+};
+
+WiFiNetwork networks[] = {
+  {"pkm", "abcd@12345"},     // MAIN
+  {"Galaxy A71 7FE2", "1234567890"}, // BACKUP
+  {"Open_WiFi", ""}          // LAST OPTION
+};
+
+const int totalNetworks = sizeof(networks) / sizeof(networks[0]);
+
+int currentNetwork = 0;
+unsigned long lastReconnectAttempt = 0;
+const long reconnectInterval = 10000;
+
 
 // ================= CARETRACK SERVER =================
 const char* apiHost = "client-monitor-system-rsk--eidzal900.replit.app";
