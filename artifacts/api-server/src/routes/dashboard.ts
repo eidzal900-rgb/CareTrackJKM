@@ -85,7 +85,9 @@ router.get("/dashboard/today-schedule", async (_req, res) => {
   for (const client of clients) {
     // Medication → nurse (fallback to worker)
     const medAssignee = client.assignedNurseId ?? client.assignedWorkerId ?? null;
-    const medSchedule = MEDICATION_SCHEDULES[client.medicationOption] ?? MEDICATION_SCHEDULES.option1;
+    const medSchedule = (client.medicationTimes && client.medicationTimes.length > 0)
+      ? client.medicationTimes
+      : (MEDICATION_SCHEDULES[client.medicationOption] ?? MEDICATION_SCHEDULES.option1);
     for (const med of medSchedule) {
       pushEntry(client, "medication", med.label, med.time, medAssignee);
     }

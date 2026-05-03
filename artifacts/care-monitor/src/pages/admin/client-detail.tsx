@@ -30,6 +30,12 @@ const medOptions = [
   { value: "option3", label: "Pilihan 3 — 7:00 pagi, 3:00 ptg, 11:00 malam" },
 ];
 
+const presetTimes: Record<string, { time: string; label: string }[]> = {
+  option1: [{ time: "08:00", label: "Ubat Pagi" }],
+  option2: [{ time: "08:00", label: "Ubat Pagi" }, { time: "20:00", label: "Ubat Malam" }],
+  option3: [{ time: "07:00", label: "Ubat Pagi" }, { time: "15:00", label: "Ubat Petang" }, { time: "23:00", label: "Ubat Malam" }],
+};
+
 const taskTypes = [
   { value: "custom", label: "Lain-lain" },
   { value: "adl", label: "ADL" },
@@ -92,7 +98,7 @@ export default function AdminClientDetail() {
   const updateTask = useUpdateCustomTask();
   const deleteTask = useDeleteCustomTask();
 
-  const [scheduleForm, setScheduleForm] = useState({ medicationOption: "option1" });
+  const [scheduleForm, setScheduleForm] = useState<{ medicationOption: string; medicationTimes: { time: string; label: string }[] }>({ medicationOption: "option1", medicationTimes: [] });
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [activeTab, setActiveTab] = useState<"info" | "schedule" | "tasks" | "logs">("info");
   const [taskModal, setTaskModal] = useState(false);
@@ -101,15 +107,25 @@ export default function AdminClientDetail() {
   const [deleteTaskId, setDeleteTaskId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (schedule) setScheduleForm({ medicationOption: schedule.medicationOption });
+    if (schedule) {
+      const custom = (schedule as { medicationTimes?: { time: string; label: string }[] | null }).medicationTimes;
+      const times = custom && custom.length > 0
+        ? custom
+        : (presetTimes[schedule.medicationOption] ?? presetTimes.option1);
+      setScheduleForm({ medicationOption: schedule.medicationOption, medicationTimes: times.map(t => ({ ...t })) });
+    }
   }, [schedule]);
 
   const activeWorkers = workers.filter(w => w.isActive);
 
   const handleSaveSchedule = () => {
     setSavingSchedule(true);
+    const cleaned = scheduleForm.medicationTimes
+      .map(m => ({ time: m.time.trim(), label: m.label.trim() || "Ubat" }))
+      .filter(m => /^\d{2}:\d{2}$/.test(m.time))
+      .sort((a, b) => a.time.localeCompare(b.time));
     updateSchedule.mutate(
-      { id, data: { medicationOption: scheduleForm.medicationOption } },
+      { id, data: { medicationOption: scheduleForm.medicationOption, medicationTimes: cleaned } as any },
       {
         onSuccess: () => {
           qc.invalidateQueries({ queryKey: getGetClientScheduleQueryKey(id) });
@@ -280,14 +296,76 @@ export default function AdminClientDetail() {
         {activeTab === "schedule" && (
           <div className="bg-card border border-card-border rounded-xl shadow-sm p-6 space-y-6">
             <div>
-              <h3 className="font-semibold text-foreground mb-4">Jadual Ubatan (MAR)</h3>
-              <select
-                value={scheduleForm.medicationOption}
-                onChange={e => setScheduleForm(f => ({ ...f, medicationOption: e.target.value }))}
-                className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                {medOptions.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-              </select>
+              <h3 className="font-semibold text-foreground mb-2">Jadual Ubatan (MAR)</h3>
+              <p className="text-xs text-muted-foreground mb-3">Tetapkan waktu ubatan tersuai untuk klien ini. Anda boleh tambah atau ubah waktu mengikut keperluan.</p>
+              <div className="space-y-2">
+                {scheduleForm.medicationTimes.length === 0 && (
+                  <p className="text-sm text-muted-foreground italic py-2">Tiada waktu ubatan ditetapkan. Tambah waktu di bawah.</p>
+                )}
+                {scheduleForm.medicationTimes.map((m, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="time"
+                      value={m.time}
+                      onChange={e => setScheduleForm(f => ({
+                        ...f,
+                        medicationTimes: f.medicationTimes.map((x, i) => i === idx ? { ...x, time: e.target.value } : x),
+                      }))}
+                      className="border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring w-32 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={m.label}
+                      onChange={e => setScheduleForm(f => ({
+                        ...f,
+                        medicationTimes: f.medicationTimes.map((x, i) => i === idx ? { ...x, label: e.target.value } : x),
+                      }))}
+                      placeholder="Label (cth: Ubat Pagi)"
+                      className="flex-1 border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                    <button
+                      onClick={() => setScheduleForm(f => ({
+                        ...f,
+                        medicationTimes: f.medicationTimes.filter((_, i) => i !== idx),
+                      }))}
+                      className="p-2 rounded-lg hover:bg-red-50 transition-colors shrink-0"
+                      title="Buang"
+                    >
+                      <Trash2 size={15} className="text-destructive" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  onClick={() => setScheduleForm(f => ({
+                    ...f,
+                    medicationTimes: [...f.medicationTimes, { time: "08:00", label: "Ubat" }],
+                  }))}
+                  className="flex items-center gap-1.5 text-sm text-primary hover:underline mt-2"
+                >
+                  <Plus size={14} /> Tambah waktu ubatan
+                </button>
+              </div>
+              <div className="mt-4 pt-4 border-t border-border/60">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Atau guna pilihan tersedia:</p>
+                <div className="flex flex-wrap gap-2">
+                  {medOptions.map(m => (
+                    <button
+                      key={m.value}
+                      onClick={() => setScheduleForm({
+                        medicationOption: m.value,
+                        medicationTimes: presetTimes[m.value].map(t => ({ ...t })),
+                      })}
+                      className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
+                        scheduleForm.medicationOption === m.value
+                          ? "bg-primary/10 border-primary text-primary"
+                          : "border-border hover:bg-muted"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div>

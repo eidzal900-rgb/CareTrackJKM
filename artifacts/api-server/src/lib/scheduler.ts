@@ -45,7 +45,9 @@ async function collectDueTasks(time: string): Promise<DueTask[]> {
     const medAssignee = client.assignedNurseId ?? client.assignedWorkerId ?? null;
     const adlAssignee = client.assignedWorkerId ?? client.assignedNurseId ?? null;
 
-    const medSchedule = MEDICATION_SCHEDULES[client.medicationOption] ?? MEDICATION_SCHEDULES.option1;
+    const medSchedule = (client.medicationTimes && client.medicationTimes.length > 0)
+      ? client.medicationTimes
+      : (MEDICATION_SCHEDULES[client.medicationOption] ?? MEDICATION_SCHEDULES.option1);
     for (const med of medSchedule) {
       if (med.time === time) {
         due.push({

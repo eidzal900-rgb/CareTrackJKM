@@ -128,10 +128,17 @@ export interface UpdateClientBody {
   isActive?: boolean | null;
 }
 
+export interface MedicationTime {
+  time: string;
+  label: string;
+}
+
 export interface ClientSchedule {
   clientId: number;
   a2piEnabled: boolean;
   medicationOption: string;
+  /** @nullable */
+  medicationTimes?: MedicationTime[] | null;
   adlEnabled: boolean;
   customReminders?: string[];
 }
@@ -141,6 +148,8 @@ export interface UpdateScheduleBody {
   a2piEnabled?: boolean | null;
   /** @nullable */
   medicationOption?: string | null;
+  /** @nullable */
+  medicationTimes?: MedicationTime[] | null;
   /** @nullable */
   adlEnabled?: boolean | null;
   /** @nullable */

@@ -244,6 +244,7 @@ export const GetClientScheduleResponse = zod.object({
   clientId: zod.number(),
   a2piEnabled: zod.boolean(),
   medicationOption: zod.string(),
+  medicationTimes: zod.array(zod.object({ time: zod.string(), label: zod.string() })).nullish(),
   adlEnabled: zod.boolean(),
   customReminders: zod.array(zod.string()).optional(),
 });
@@ -258,6 +259,7 @@ export const UpdateClientScheduleParams = zod.object({
 export const UpdateClientScheduleBody = zod.object({
   a2piEnabled: zod.boolean().nullish(),
   medicationOption: zod.string().nullish(),
+  medicationTimes: zod.array(zod.object({ time: zod.string(), label: zod.string() })).nullish(),
   adlEnabled: zod.boolean().nullish(),
   customReminders: zod.array(zod.string()).nullish(),
 });
@@ -266,6 +268,7 @@ export const UpdateClientScheduleResponse = zod.object({
   clientId: zod.number(),
   a2piEnabled: zod.boolean(),
   medicationOption: zod.string(),
+  medicationTimes: zod.array(zod.object({ time: zod.string(), label: zod.string() })).nullish(),
   adlEnabled: zod.boolean(),
   customReminders: zod.array(zod.string()).optional(),
 });

@@ -244,7 +244,9 @@ router.get("/workers/:id/today-tasks", async (req, res) => {
   }
 
   for (const client of visibleClients) {
-    const medSchedule = MEDICATION_SCHEDULES[client.medicationOption] ?? MEDICATION_SCHEDULES.option1;
+    const medSchedule = (client.medicationTimes && client.medicationTimes.length > 0)
+      ? client.medicationTimes
+      : (MEDICATION_SCHEDULES[client.medicationOption] ?? MEDICATION_SCHEDULES.option1);
     for (const med of medSchedule) {
       pushEntry(client, "medication", med.label, med.time);
     }
