@@ -163,6 +163,15 @@ Expo SDK 54 mobile app (Malay UI) at `/mobile/` with both worker + admin roles i
 - **API:** `lib/api.ts` `api(path, {method, body, adminUsername})`. Base URL = `https://${EXPO_PUBLIC_DOMAIN}`. Sets `x-admin-username` header when `adminUsername` provided. Mobile MUST pass `session?.username` as `adminUsername` for admin-only calls (`/announcements` POST, `/device/settings` PUT, etc.).
 - **Push notifications:** `lib/push.ts` uses `expo-notifications` + `expo-device`. Gates on `Platform.OS!=='web' && Device.isDevice`. Acquires Expo push token, sends to `POST /api/push/register` with server-verified role/workerId. Unregisters on logout. Failures are silent (try/catch).
 - **Artifact config:** `artifact.toml` had `ensurePreviewReachable = "/status"` removed because Metro cold-bundle exceeds the workflow's preview health-check window and was repeatedly killing the process. Workflow is now configured without the readiness probe; Metro takes ~25-40s to bundle on first start.
+- **Feature parity (May 2026):** Mobile now mirrors web for both roles.
+  - Worker dashboard (`(worker)/index.tsx`): shift toggle, today-tasks list with mark-done, **announcements**, **Klien Saya** quick-list, **active task alert polling** (recursive setTimeout, gated on `isOnline`) with dismiss, **Laporan & Aduan Saya** CRUD modal (type=report/complaint, optional clientId, edit/delete only when status=open).
+  - Worker report (`(worker)/report.tsx`): rewritten — type values now `report`/`complaint` (matches web; was `incident/concern/feedback/other`), optional client picker, list of own reports with edit/delete and admin response display.
+  - Admin reports (`manage/reports.tsx`): status (open/resolved/all) + type (report/complaint/all) filters, summary cards, **Balas modal** (PATCH `adminResponse` + `status=resolved`), toggle resolved/open button.
+  - Admin clients (`(admin)/clients.tsx`): FAB + Tambah/Edit modal (all CreateClientBody fields incl. `medicationOption` chips, autoAssign toggle for create-only), per-row Auto/Edit/Padam actions.
+  - Admin workers (`(admin)/workers.tsx`): FAB + Tambah modal (CreateWorkerBody — name/email/phone/gender/role; default password "1111"), inline Nyahaktif/Aktifkan toggle.
+  - Client detail (`client/[id].tsx`): 4 tabs — Info / Jadual / Tugasan / Log. Admin-only schedule editor (PUT `/clients/:id/schedule` with `medicationOption`) and custom-tasks CRUD (POST `/clients/:id/custom-tasks`, PATCH/DELETE `/custom-tasks/:taskId`); workers see read-only.
+  - Custom-task `scheduledTime` is the time-of-day string `"HH:MM"` (matches web `client-detail.tsx`); not ISO.
+  - Not yet ported (lower priority): admin dashboard (`(admin)/index.tsx`) clickable stat popups, device control bar, schedule/missed/completed lists from `artifacts/care-monitor/src/pages/admin/dashboard.tsx`.
 
 ## Push Notifications (server side)
 
