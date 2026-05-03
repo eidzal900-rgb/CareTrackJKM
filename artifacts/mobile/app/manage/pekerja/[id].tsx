@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Card } from "@/components/Card";
@@ -7,6 +7,27 @@ import { Button } from "@/components/Button";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
+
+function confirmAction(title: string, message: string, onConfirm: () => void, confirmLabel = "Teruskan") {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined" && window.confirm(`${title}\n\n${message}`)) {
+      onConfirm();
+    }
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: "Batal", style: "cancel" },
+    { text: confirmLabel, style: "destructive", onPress: onConfirm },
+  ]);
+}
+
+function notify(title: string, message?: string) {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined") window.alert(message ? `${title}\n\n${message}` : title);
+    return;
+  }
+  Alert.alert(title, message);
+}
 
 interface Worker {
   id: number;
@@ -91,13 +112,11 @@ export default function EditWorker() {
 
   function confirmReset() {
     if (!worker) return;
-    Alert.alert(
+    confirmAction(
       "Tetapkan Semula Kata Laluan",
       `Tetapkan semula kata laluan untuk ${worker.name}? Kata laluan akan ditetapkan kepada lalai sistem.`,
-      [
-        { text: "Batal", style: "cancel" },
-        { text: "Tetapkan Semula", style: "destructive", onPress: doReset },
-      ],
+      doReset,
+      "Tetapkan Semula",
     );
   }
   async function doReset() {
@@ -108,24 +127,22 @@ export default function EditWorker() {
         adminUsername: session?.username,
         workerId: session?.workerId ?? null,
       });
-      Alert.alert(
+      notify(
         "Kata Laluan Ditetapkan Semula",
         `Pengguna: ${r.username}\nKata laluan baharu: ${r.tempPassword}\n\nSila beritahu pekerja untuk log masuk dan tukar kata laluan.`,
       );
     } catch (e: any) {
-      Alert.alert("Gagal", e?.message || "Tidak dapat tetapkan semula.");
+      notify("Gagal", e?.message || "Tidak dapat tetapkan semula.");
     } finally { setResetting(false); }
   }
 
   function confirmDelete() {
     if (!worker) return;
-    Alert.alert(
+    confirmAction(
       "Padam Pekerja",
       `Padam ${worker.name} secara kekal? Tindakan ini tidak boleh dibatalkan.`,
-      [
-        { text: "Batal", style: "cancel" },
-        { text: "Padam", style: "destructive", onPress: doDelete },
-      ],
+      doDelete,
+      "Padam",
     );
   }
   async function doDelete() {
@@ -137,7 +154,7 @@ export default function EditWorker() {
       });
       router.back();
     } catch (e: any) {
-      Alert.alert("Gagal", e?.message || "Tidak dapat padam.");
+      notify("Gagal", e?.message || "Tidak dapat padam.");
     }
   }
 
