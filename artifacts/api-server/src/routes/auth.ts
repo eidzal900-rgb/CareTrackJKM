@@ -52,6 +52,10 @@ router.post("/auth/login", async (req, res) => {
   const adminRows = await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.username, uname)).limit(1);
   const admin = adminRows[0];
   if (admin) {
+    if (!admin.isActive) {
+      res.status(401).json({ error: "Akaun pentadbir telah dinyahaktifkan" });
+      return;
+    }
     if (!(await bcrypt.compare(password, admin.passwordHash))) {
       res.status(401).json({ error: "Username atau kata laluan salah" });
       return;
@@ -110,6 +114,7 @@ router.get("/admins", async (req, res) => {
       id: adminCredentialsTable.id,
       username: adminCredentialsTable.username,
       institutionId: adminCredentialsTable.institutionId,
+      isActive: adminCredentialsTable.isActive,
       updatedAt: adminCredentialsTable.updatedAt,
     })
     .from(adminCredentialsTable);
@@ -121,8 +126,54 @@ router.get("/admins", async (req, res) => {
     username: r.username,
     institutionId: r.institutionId,
     isSuperAdmin: r.institutionId == null,
+    isActive: r.isActive,
     updatedAt: r.updatedAt.toISOString(),
   })));
+});
+
+// Update admin (super-admin only). Accepts username, password, isActive.
+router.patch("/admins/:id", async (req, res) => {
+  const ctx = await getAdminContext(req);
+  if (!ctx?.isSuperAdmin) { res.status(403).json({ error: "Hanya pentadbir utama" }); return; }
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak sah" }); return; }
+  const target = (await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.id, id)).limit(1))[0];
+  if (!target) { res.status(404).json({ error: "Pentadbir tidak dijumpai" }); return; }
+  if (target.institutionId == null) { res.status(403).json({ error: "Pentadbir utama tidak boleh diubah" }); return; }
+
+  const updates: Partial<typeof adminCredentialsTable.$inferInsert> = {};
+  if (typeof req.body?.username === "string") {
+    const u = req.body.username.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,32}$/.test(u)) { res.status(400).json({ error: "Username tidak sah (3-32 aksara)" }); return; }
+    if (u !== target.username) {
+      const dup = await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.username, u)).limit(1);
+      if (dup.length > 0) { res.status(409).json({ error: "Username sudah digunakan" }); return; }
+      updates.username = u;
+    }
+  }
+  if (typeof req.body?.password === "string" && req.body.password.length > 0) {
+    if (req.body.password.length < 4) { res.status(400).json({ error: "Kata laluan minimum 4 aksara" }); return; }
+    updates.passwordHash = await bcrypt.hash(req.body.password, 10);
+  }
+  if (typeof req.body?.isActive === "boolean") {
+    updates.isActive = req.body.isActive;
+  }
+  if (Object.keys(updates).length === 0) { res.json({ ok: true }); return; }
+  await db.update(adminCredentialsTable).set(updates).where(eq(adminCredentialsTable.id, id));
+  res.json({ ok: true });
+});
+
+// Delete admin (super-admin only).
+router.delete("/admins/:id", async (req, res) => {
+  const ctx = await getAdminContext(req);
+  if (!ctx?.isSuperAdmin) { res.status(403).json({ error: "Hanya pentadbir utama" }); return; }
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "ID tidak sah" }); return; }
+  const target = (await db.select().from(adminCredentialsTable).where(eq(adminCredentialsTable.id, id)).limit(1))[0];
+  if (!target) { res.status(404).json({ error: "Pentadbir tidak dijumpai" }); return; }
+  if (target.institutionId == null) { res.status(403).json({ error: "Pentadbir utama tidak boleh dipadam" }); return; }
+  await db.delete(adminCredentialsTable).where(eq(adminCredentialsTable.id, id));
+  res.json({ ok: true });
 });
 
 // Public admin self-registration via institution code. One admin per institution.

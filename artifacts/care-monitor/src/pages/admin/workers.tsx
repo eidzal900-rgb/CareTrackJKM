@@ -65,7 +65,13 @@ export default function AdminWorkers() {
   const [adminForm, setAdminForm] = useState<AdminRegForm>(emptyAdminForm);
   const [registeringAdmin, setRegisteringAdmin] = useState(false);
   const [adminsByInst, setAdminsByInst] = useState<Record<number, boolean>>({});
-  const [admins, setAdmins] = useState<Array<{ id: number; username: string; institutionId: number | null; isSuperAdmin: boolean }>>([]);
+  const [admins, setAdmins] = useState<Array<{ id: number; username: string; institutionId: number | null; isSuperAdmin: boolean; isActive: boolean }>>([]);
+  const [adminsRefreshKey, setAdminsRefreshKey] = useState(0);
+  const [adminEditId, setAdminEditId] = useState<number | null>(null);
+  const [adminEditForm, setAdminEditForm] = useState<{ username: string; password: string }>({ username: "", password: "" });
+  const [adminDeleteId, setAdminDeleteId] = useState<number | null>(null);
+
+  const refreshAdmins = () => setAdminsRefreshKey(k => k + 1);
 
   useEffect(() => {
     if (auth?.role !== "admin") return;
@@ -76,7 +82,65 @@ export default function AdminWorkers() {
         setAdmins(await r.json());
       } catch { /* ignore */ }
     })();
-  }, [auth?.role, registeringAdmin]);
+  }, [auth?.role, registeringAdmin, adminsRefreshKey]);
+
+  const handleToggleAdminActive = async (a: { id: number; isActive: boolean }) => {
+    try {
+      const r = await fetch(`${BASE_URL}api/admins/${a.id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ isActive: !a.isActive }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) { toast({ title: data.error ?? "Gagal kemaskini", variant: "destructive" }); return; }
+      toast({ title: a.isActive ? "Pentadbir dinyahaktifkan" : "Pentadbir diaktifkan" });
+      refreshAdmins();
+    } catch { toast({ title: "Gagal kemaskini", variant: "destructive" }); }
+  };
+
+  const openAdminEdit = (a: { id: number; username: string }) => {
+    setAdminEditId(a.id);
+    setAdminEditForm({ username: a.username, password: "" });
+  };
+
+  const handleAdminEditSubmit = async () => {
+    if (adminEditId == null) return;
+    if (adminEditForm.username.trim().length < 3) {
+      toast({ title: "Nama pengguna minimum 3 aksara", variant: "destructive" }); return;
+    }
+    try {
+      const body: Record<string, unknown> = { username: adminEditForm.username.trim() };
+      if (adminEditForm.password) body.password = adminEditForm.password;
+      const r = await fetch(`${BASE_URL}api/admins/${adminEditId}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify(body),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) { toast({ title: data.error ?? "Gagal kemaskini", variant: "destructive" }); return; }
+      toast({ title: "Pentadbir dikemaskini" });
+      setAdminEditId(null);
+      refreshAdmins();
+    } catch { toast({ title: "Gagal kemaskini", variant: "destructive" }); }
+  };
+
+  const handleAdminDelete = async () => {
+    if (adminDeleteId == null) return;
+    try {
+      const r = await fetch(`${BASE_URL}api/admins/${adminDeleteId}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) { toast({ title: data.error ?? "Gagal padam", variant: "destructive" }); return; }
+      toast({ title: "Pentadbir dipadam" });
+      // also refresh institution admin presence
+      const inst = admins.find(a => a.id === adminDeleteId)?.institutionId;
+      if (inst != null) setAdminsByInst(s => ({ ...s, [inst]: false }));
+      setAdminDeleteId(null);
+      refreshAdmins();
+    } catch { toast({ title: "Gagal padam", variant: "destructive" }); }
+  };
 
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -285,6 +349,9 @@ export default function AdminWorkers() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-medium text-foreground">{a.username}</p>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${a.isActive ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>
+                        {a.isActive ? "Aktif" : "Tidak aktif"}
+                      </span>
                       <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-[#54b620]/15 text-[#54b620]">
                         {a.isSuperAdmin ? "Pentadbir Utama" : "Pentadbir"}
                       </span>
@@ -300,6 +367,23 @@ export default function AdminWorkers() {
                       )}
                     </div>
                   </div>
+                  {isSuperAdmin && !a.isSuperAdmin && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleToggleAdminActive(a)}
+                        className="p-2 rounded-lg hover:bg-muted transition-colors"
+                        title={a.isActive ? "Nyahaktifkan" : "Aktifkan"}
+                      >
+                        {a.isActive ? <XCircle size={16} className="text-muted-foreground" /> : <CheckCircle size={16} className="text-green-600" />}
+                      </button>
+                      <button onClick={() => openAdminEdit(a)} className="p-2 rounded-lg hover:bg-muted transition-colors" title="Kemaskini">
+                        <Pencil size={15} className="text-muted-foreground" />
+                      </button>
+                      <button onClick={() => setAdminDeleteId(a.id)} className="p-2 rounded-lg hover:bg-red-50 transition-colors" title="Padam">
+                        <Trash2 size={15} className="text-destructive" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
               {filteredWorkers.map(w => (
@@ -492,6 +576,61 @@ export default function AdminWorkers() {
                 >
                   {registeringAdmin ? "Mendaftar..." : "Daftar Pentadbir"}
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Edit admin modal */}
+        {adminEditId != null && (
+          <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-card sm:rounded-2xl rounded-t-2xl shadow-xl border border-card-border w-full max-w-md flex flex-col max-h-[95vh]">
+              <div className="px-6 pt-5 pb-3 border-b border-border flex items-center justify-between">
+                <h2 className="text-lg font-semibold flex items-center gap-2"><Shield size={18} className="text-[#54b620]" /> Kemaskini Pentadbir</h2>
+                <button onClick={() => setAdminEditId(null)} className="text-muted-foreground hover:text-foreground text-2xl leading-none px-2 -mr-2">×</button>
+              </div>
+              <div className="px-6 py-4 overflow-y-auto flex-1 space-y-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1.5">Nama pengguna</label>
+                  <input
+                    value={adminEditForm.username}
+                    onChange={e => setAdminEditForm(f => ({ ...f, username: e.target.value }))}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    autoComplete="off"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1.5">Kata laluan baru</label>
+                  <input
+                    type="password"
+                    value={adminEditForm.password}
+                    onChange={e => setAdminEditForm(f => ({ ...f, password: e.target.value }))}
+                    className="w-full border border-input rounded-lg px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    placeholder="Kosongkan jika tidak mahu tukar"
+                    autoComplete="new-password"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-3 px-6 py-4 border-t border-border bg-card sm:rounded-b-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+                <button onClick={() => setAdminEditId(null)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+                <button onClick={handleAdminEditSubmit} className="flex-1 bg-[#54b620] text-white rounded-lg py-2.5 text-sm font-medium hover:bg-[#4aa31c]">
+                  Simpan
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete admin confirm */}
+        {adminDeleteId != null && (
+          <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+            <div className="bg-card rounded-2xl shadow-xl border border-card-border w-full max-w-sm p-6 text-center">
+              <Shield size={36} className="text-destructive mx-auto mb-3" />
+              <h2 className="font-semibold text-lg mb-2">Padam Pentadbir?</h2>
+              <p className="text-sm text-muted-foreground mb-6">Akaun pentadbir ini akan dipadam terus. Institusi boleh didaftarkan semula dengan pentadbir baru.</p>
+              <div className="flex gap-3">
+                <button onClick={() => setAdminDeleteId(null)} className="flex-1 border border-border rounded-lg py-2.5 text-sm font-medium hover:bg-muted">Batal</button>
+                <button onClick={handleAdminDelete} className="flex-1 bg-destructive text-destructive-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-destructive/90">Padam</button>
               </div>
             </div>
           </div>
