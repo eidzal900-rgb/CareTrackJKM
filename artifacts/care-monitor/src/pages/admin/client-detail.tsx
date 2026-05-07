@@ -298,15 +298,6 @@ export default function AdminClientDetail() {
             <div>
               <h3 className="font-semibold text-foreground mb-2">Jadual Ubatan (MAR)</h3>
               <p className="text-xs text-muted-foreground mb-3">Tetapkan waktu ubatan tersuai untuk klien ini. Anda boleh tambah atau ubah waktu mengikut keperluan.</p>
-              <div className="mb-4 rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground">
-                <p className="font-medium text-foreground mb-2">Cara guna:</p>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li>Buka mana-mana klien → tab Jadual Asas</li>
-                  <li>Edit waktu/label, atau tambah/buang baris</li>
-                  <li>Klik Simpan Jadual — waktu lama digantikan terus</li>
-                  <li>Penggera akan ikut waktu baru pada gilirannya (server semak setiap 15 saat)</li>
-                </ul>
-              </div>
               <div className="space-y-2">
                 {scheduleForm.medicationTimes.length === 0 && (
                   <p className="text-sm text-muted-foreground italic py-2">Tiada waktu ubatan ditetapkan. Tambah waktu di bawah.</p>

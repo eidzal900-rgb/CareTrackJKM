@@ -34,6 +34,7 @@ const adminNav: NavItem[] = [
   { href: "/admin/logs", label: "Log Penjagaan", icon: <ClipboardList size={18} /> },
   { href: "/admin/reports", label: "Laporan & Aduan", icon: <MessageSquareWarning size={18} /> },
   { href: "/admin/laporan-himpunan", label: "Laporan Himpunan", icon: <FileBarChart size={18} /> },
+  { href: "/admin/institusi", label: "Institusi", icon: <Building2 size={18} /> },
   { href: "/admin/peranti", label: "Peranti Penggera", icon: <Cpu size={18} /> },
   { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
   { href: "/tukar-katalaluan", label: "Tukar Kata Laluan", icon: <KeyRound size={18} /> },
@@ -41,7 +42,6 @@ const adminNav: NavItem[] = [
 
 const workerNav: NavItem[] = [
   { href: "/worker", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
-  { href: "/admin/institusi", label: "Institusi", icon: <Building2 size={18} /> },
   { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
   { href: "/tukar-katalaluan", label: "Tukar Kata Laluan", icon: <KeyRound size={18} /> },
 ];
