@@ -1,6 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { db, workersTable, clientsTable, careLogsTable, customTasksTable } from "@workspace/db";
+import { db, workersTable, clientsTable, careLogsTable, customTasksTable, reportsTable } from "@workspace/db";
 import { eq, and, gte, lt } from "drizzle-orm";
 import { ADL_SCHEDULE, MEDICATION_SCHEDULES, A2PI_HOURS } from "../lib/scheduleData";
 import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
@@ -115,6 +115,11 @@ router.post("/workers/:id/reset-password", async (req, res) => {
 router.delete("/workers/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  await db.update(clientsTable).set({ assignedWorkerId: null }).where(eq(clientsTable.assignedWorkerId, id));
+  await db.update(clientsTable).set({ assignedNurseId: null }).where(eq(clientsTable.assignedNurseId, id));
+  await db.update(careLogsTable).set({ workerId: null }).where(eq(careLogsTable.workerId, id));
+  await db.update(customTasksTable).set({ assignedWorkerId: null }).where(eq(customTasksTable.assignedWorkerId, id));
+  await db.update(reportsTable).set({ workerId: null }).where(eq(reportsTable.workerId, id));
   await db.delete(workersTable).where(eq(workersTable.id, id));
   res.status(204).send();
 });
