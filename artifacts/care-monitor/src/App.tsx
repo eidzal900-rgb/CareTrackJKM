@@ -18,6 +18,7 @@ import AdminReports from "@/pages/admin/reports";
 import AdminAggregateReport from "@/pages/admin/aggregate-report";
 import AdminInstitutionsPage from "@/pages/admin/institutions";
 import AdminDevicePage from "@/pages/admin/device";
+import AdminShiftSettingsPage from "@/pages/admin/shift-settings";
 import { RegisterIndexPage, RegisterPage } from "@/pages/register";
 import WorkerDashboard from "@/pages/worker/dashboard";
 import WorkerClientDetail from "@/pages/worker/client-detail";
@@ -117,6 +118,7 @@ function ClerkRoutedApp() {
         <Route path="/admin/laporan-himpunan" component={AdminAggregateReport} />
         <Route path="/admin/institusi" component={AdminInstitutionsPage} />
         <Route path="/admin/peranti" component={AdminDevicePage} />
+        <Route path="/admin/pengurusan-masa" component={AdminShiftSettingsPage} />
         <Route path="/daftar" component={RegisterIndexPage} />
         <Route path="/daftar/:code" component={RegisterPage} />
         <Route path="/worker" component={WorkerDashboard} />

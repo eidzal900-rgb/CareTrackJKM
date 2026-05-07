@@ -1,6 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { db, workersTable, clientsTable, careLogsTable, customTasksTable, reportsTable } from "@workspace/db";
+import { db, workersTable, clientsTable, careLogsTable, customTasksTable, reportsTable, shiftSettingsTable } from "@workspace/db";
 import { eq, and, gte, lt } from "drizzle-orm";
 import { ADL_SCHEDULE, MEDICATION_SCHEDULES, A2PI_HOURS } from "../lib/scheduleData";
 import { CreateWorkerBody, UpdateWorkerBody } from "@workspace/api-zod";
@@ -9,6 +9,46 @@ import { requireAdmin, getAdminContext } from "../lib/adminAuth";
 const router = Router();
 
 const DEFAULT_NEW_WORKER_PASSWORD = "1111";
+
+// ── Shift helpers ─────────────────────────────────────────────────────────────
+
+function timeToMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+}
+
+async function fetchShiftSettings() {
+  const rows = await db.select().from(shiftSettingsTable).limit(1);
+  if (rows.length > 0) return rows[0]!;
+  const [fresh] = await db.insert(shiftSettingsTable).values({}).returning();
+  return fresh!;
+}
+
+function detectShiftType(settings: typeof shiftSettingsTable.$inferSelect, nowHHMM: string): string {
+  const t = timeToMinutes(nowHHMM);
+  const nightStart = timeToMinutes(settings.nightStart);
+  const morningStart = timeToMinutes(settings.morningStart);
+  const afternoonStart = timeToMinutes(settings.afternoonStart);
+  if (t >= nightStart || t < morningStart) return "malam";
+  if (t >= morningStart && t < afternoonStart) return "pagi";
+  return "petang";
+}
+
+function isTimeInShift(taskTime: string, shiftType: string, settings: typeof shiftSettingsTable.$inferSelect): boolean {
+  const t = timeToMinutes(taskTime);
+  if (shiftType === "pagi") {
+    return t >= timeToMinutes(settings.morningStart) && t < timeToMinutes(settings.morningEnd);
+  }
+  if (shiftType === "petang") {
+    return t >= timeToMinutes(settings.afternoonStart) && t < timeToMinutes(settings.afternoonEnd);
+  }
+  if (shiftType === "malam") {
+    const ns = timeToMinutes(settings.nightStart);
+    const ne = timeToMinutes(settings.nightEnd);
+    return t >= ns || t < ne;
+  }
+  return true;
+}
 
 // Derive a unique username from the worker's email local-part. If a collision
 // exists, append a numeric suffix.
@@ -128,9 +168,20 @@ router.patch("/workers/:id/shift", async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const active = !!req.body?.active;
+
+  let shiftType: string | null = null;
+  if (active) {
+    const settings = await fetchShiftSettings();
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    shiftType = detectShiftType(settings, `${hh}:${mm}`);
+  }
+
   const [worker] = await db.update(workersTable).set({
     isOnline: active,
     shiftStartedAt: active ? new Date() : null,
+    shiftType: active ? shiftType : null,
   }).where(eq(workersTable.id, id)).returning();
   if (!worker) { res.status(404).json({ error: "Not found" }); return; }
   res.json({
@@ -201,6 +252,10 @@ router.get("/workers/:id/today-tasks", async (req, res) => {
   const visibleClients = await db.select().from(clientsTable).where(and(...conditions));
   if (visibleClients.length === 0) { res.json([]); return; }
 
+  // Fetch shift settings for filtering (nurses are excluded from shift filtering).
+  const shiftSettings = worker.role === "worker" ? await fetchShiftSettings() : null;
+  const workerShiftType = worker.role === "worker" ? (worker.shiftType ?? null) : null;
+
   // Build today's schedule entries for visible clients (same logic as /dashboard/today-schedule).
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -232,6 +287,10 @@ router.get("/workers/:id/today-tasks", async (req, res) => {
     activityLabel: string,
     scheduledTime: string,
   ) {
+    // Filter by shift window for workers (nurses see everything).
+    if (workerShiftType && shiftSettings) {
+      if (!isTimeInShift(scheduledTime, workerShiftType, shiftSettings)) return;
+    }
     const existingLog = todayLogs.find(
       l => l.clientId === client.id && l.activityType === activityType && l.activityLabel === activityLabel
     );

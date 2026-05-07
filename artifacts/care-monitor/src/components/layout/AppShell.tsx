@@ -17,6 +17,7 @@ import {
   FileBarChart,
   Building2,
   Cpu,
+  Clock,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ const adminNav: NavItem[] = [
   { href: "/admin/reports", label: "Laporan & Aduan", icon: <MessageSquareWarning size={18} /> },
   { href: "/admin/laporan-himpunan", label: "Laporan Himpunan", icon: <FileBarChart size={18} /> },
   { href: "/admin/institusi", label: "Institusi", icon: <Building2 size={18} /> },
+  { href: "/admin/pengurusan-masa", label: "Pengurusan Masa", icon: <Clock size={18} /> },
   { href: "/admin/peranti", label: "Peranti Penggera", icon: <Cpu size={18} /> },
   { href: "/profil", label: "Profil", icon: <UserCircle size={18} /> },
   { href: "/tukar-katalaluan", label: "Tukar Kata Laluan", icon: <KeyRound size={18} /> },

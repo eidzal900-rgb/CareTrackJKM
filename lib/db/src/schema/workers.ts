@@ -16,6 +16,7 @@ export const workersTable = pgTable("workers", {
   isActive: boolean("is_active").notNull().default(true),
   isOnline: boolean("is_online").notNull().default(false),
   shiftStartedAt: timestamp("shift_started_at", { withTimezone: true }),
+  shiftType: text("shift_type"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

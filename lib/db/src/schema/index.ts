@@ -8,3 +8,4 @@ export * from "./announcements";
 export * from "./institutions";
 export * from "./deviceSettings";
 export * from "./pushTokens";
+export * from "./shiftSettings";
