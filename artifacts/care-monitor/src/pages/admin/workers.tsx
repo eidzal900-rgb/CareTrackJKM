@@ -367,7 +367,7 @@ export default function AdminWorkers() {
                       )}
                     </div>
                   </div>
-                  {isSuperAdmin && !a.isSuperAdmin && (
+                  {isSuperAdmin && (
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => handleToggleAdminActive(a)}
