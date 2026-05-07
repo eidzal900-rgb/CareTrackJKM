@@ -110,8 +110,7 @@ router.patch("/clients/:id", async (req, res) => {
 router.delete("/clients/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
-  await db.update(careLogsTable).set({ clientId: null }).where(eq(careLogsTable.clientId, id));
-  await db.update(customTasksTable).set({ clientId: null }).where(eq(customTasksTable.clientId, id));
+  await db.delete(careLogsTable).where(eq(careLogsTable.clientId, id));
   await db.update(reportsTable).set({ clientId: null }).where(eq(reportsTable.clientId, id));
   await db.delete(clientsTable).where(eq(clientsTable.id, id));
   res.status(204).send();
